@@ -10,6 +10,6 @@ labels: bug
 
 **Langkah untuk mengulanginya**
 
-**Versi game dan komputer** (misalnya 0.40, Windows 11)
+**Versi game dan komputer** (misalnya 0.41, Windows 11)
 
 **Gambar layar**, kalau ada

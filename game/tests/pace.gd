@@ -221,7 +221,7 @@ func money():
 	for size in [Vector2i(1280,720),Vector2i(1280,800),Vector2i(1706,720)]:
 		root.size=size; await process_frame; scene.open_map(); await process_frame
 		check(absf(scene.atlas.position.x*2+1280-root.get_visible_rect().size.x)<=1 and scene.atlas.position.x>=0 and scene.atlas.position.y>=0,"map in the middle of %s"%size); scene.close()
-	root.size=Vector2i(1280,720); scene.toggle_screen(); check(scene.settings.full,"full screen setting"); scene.toggle_screen(); scene.settings_page(); await fits("settings")
+	root.size=Vector2i(1280,720); check(scene.settings.full,"full screen from the start"); scene.toggle_screen(); check(not scene.settings.full,"window setting"); scene.toggle_screen(); var room=scene.settings.window_for(Rect2i(0,50,2560,1500)); check(room.size.x>2000 and Rect2i(0,50,2560,1500).encloses(room),"a large window"); check(scene.settings.detail(Vector2i(1920,1080))==1.0 and scene.settings.detail(Vector2i(3360,2100))<.7,"3D detail"); scene.settings_page(); await fits("settings")
 	scene.queue_free(); await process_frame
 
 func pages():

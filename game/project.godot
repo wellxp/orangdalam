@@ -15,7 +15,7 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 [application]
 
 config/name="Orang Dalam"
-config/version="0.40"
+config/version="0.41"
 run/main_scene="res://Boot.tscn"
 boot_splash/bg_color=Color(0.043137, 0.101961, 0.14902, 1)
 boot_splash/image="res://splash.png"
@@ -30,6 +30,7 @@ Borrowed="*res://src/borrowed.gd"
 
 window/size/viewport_width=1280
 window/size/viewport_height=720
+window/size/mode=3
 window/size/window_width_override=1280
 window/size/window_height_override=720
 window/stretch/mode="canvas_items"

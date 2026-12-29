@@ -39,6 +39,7 @@ func _ready():
 	add_child(sound)
 	settings.keep=not test_mode
 	settings.load_file()
+	settings.watch(get_window())
 	if not test_mode: ResourceLoader.load_threaded_request(GAME)
 	stage()
 	captions()

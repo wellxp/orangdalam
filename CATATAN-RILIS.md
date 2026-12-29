@@ -1,4 +1,4 @@
-# ORANG DALAM • Prototipe 3D 0.40
+# ORANG DALAM • Prototipe 3D 0.41
 
 ## Mulai bermain di Mac
 
@@ -14,6 +14,11 @@ WASD atau tombol panah untuk jalan. Shift untuk lari. E berinteraksi, P membuka 
 Kerja di Warung Ibu, lalu di Cetak Rani. Daftarkan usaha dengan setoran Rp500.000. Buka situs BizMarket, pilih paket ATK dan bandingkan supplier. Perhatikan kas minimum serta kualitas. Biaya pengajuan hangus saat kalah. Setelah menang, tanda tangani kontrak, belanja kebutuhan, kirim barang, lalu tunggu tiga hari dengan tidur di rumah. Pantau transaksi di Bank. Saat sudah memiliki reputasi 10 dan satu proyek lunas, coba Balai Kota. Harga lebih rendah meningkatkan skor tetapi mengurangi laba.
 
 Tujuan akhir ialah kekayaan bersih Rp1 miliar. Risiko pemberian ilegal tersimpan lintas hari. Dua putusan berat mengakhiri karier. Simulasi fiktif untuk hiburan.
+
+## Baru di 0.41
+
+- **Langsung layar penuh** saat dibuka. F11 atau Menu > Pengaturan mengubahnya ke jendela, dan pilihannya diingat. Jendelanya kini memakai 85% layar, bukan ukuran tetap 1280×720.
+- **Tetap lancar di layar yang sangat rapat:** kota digambar paling banyak 3,2 juta piksel lalu diperbesar. Tulisan dan tombol tetap tajam penuh.
 
 ## Baru di 0.40
 
