@@ -1,0 +1,13 @@
+.godot/
+.DS_Store
+build/
+*.blend
+*.blend[0-9]*
+
+# Aset berlisensi yang tidak boleh dibagikan sebagai berkas lepas.
+/3D assets/
+/game/assets/office/
+/game/assets/staff/
+/game/assets/district/*
+!/game/assets/district/Scooter.glb
+!/game/assets/district/Scooter.glb.import
