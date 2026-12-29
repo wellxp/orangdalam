@@ -41,15 +41,17 @@ Peringatan itu muncul karena game ini belum ditandatangani dengan sertifikat ber
 ![Memilih siapa yang didekati](gambar/suap-0.40.png)
 ![Properti](gambar/properti-0.38.png)
 
-## Tentang kode di sini
+## Ikut mengembangkan
+
+Proyek ini open source dan semua orang boleh ikut. Mulai dari [CONTRIBUTING.md](CONTRIBUTING.md), atau tulis bug dan ide di [Issues](../../issues).
 
 Dibuat dengan Godot 4.8 dan GDScript. Kode ada di `game/src`, tesnya di `game/tests`, dan perubahan tiap versi di [CATATAN-RILIS.md](CATATAN-RILIS.md).
 
-**Proyek ini tidak bisa langsung dijalankan dari kode sumber.** Model tokoh, bangunan, kendaraan, dan isi kantor tidak disertakan, karena sebagian lisensinya melarang berkas aslinya diunggah ulang. Game lengkapnya ada di Releases.
+Model 3D dari pihak lain tidak ada di repo ini, karena sebagian lisensinya melarang berkasnya diunggah ulang. Cara menyiapkannya ada di CONTRIBUTING.md.
 
 ## Hak pakai
 
-Hak cipta © 2026 wellxp. Game boleh diunduh dan dimainkan gratis. Kode dan aset di repo ini belum diberi lisensi open source.
+Hak cipta © 2026 wellxp. Kode berlisensi [MIT](LICENSE). Aset pihak lain dan gambar layar punya aturan sendiri, lihat [ASET.md](ASET.md).
 
 Aset dari pihak lain:
 

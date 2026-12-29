@@ -22,6 +22,10 @@ boot_splash/image="res://splash.png"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://icon.svg"
 
+[autoload]
+
+Borrowed="*res://src/borrowed.gd"
+
 [display]
 
 window/size/viewport_width=1280

@@ -11,3 +11,6 @@ build/
 /game/assets/district/*
 !/game/assets/district/Scooter.glb
 !/game/assets/district/Scooter.glb.import
+
+# Dibuat di komputer sendiri oleh alat/siapkan.gd. Jangan diunggah.
+*.pck
