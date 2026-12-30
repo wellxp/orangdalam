@@ -22,7 +22,7 @@ var d = {
 	# debt = principal not yet due + arrears. Interest joins it only when overdue.
 	# 0 relaxed, 1 normal, 2 hard. Careers from before 0.25 stay relaxed.
 	"level":0,"living":0,
-	"tier":0,"loan":{},"arrears":0,"overdue":0,"crowned":false,"restarts":0,
+	"tier":0,"loan":{},"arrears":0,"overdue":0,"crowned":false,"titan":false,"restarts":0,
 	# "project" is the one on screen. Other active projects wait in "parked".
 	"parked":[],"crew":[],"home":0,"vehicle":"","look":"01",
 	"people":{},"news":{"id":"","seen":{},"next":3},
@@ -39,7 +39,9 @@ var d = {
 	# Losses in a row, and the wealth this day started with.
 	"patron":Patron.fresh(),"town":Town.fresh(),"goals":Goals.fresh(),"lost":0,"dawn":{},
 	# Buildings of the business, by the place they stand.
-	"lots":{}
+	"lots":{},
+	# Earned with bribes, and how close an inspection is.
+	"bureau":Bureau.fresh()
 }
 var message = ""
 
@@ -148,9 +150,21 @@ func upgrade(saved:Dictionary) -> Dictionary:
 	if not saved.has("ledger"): saved.ledger={"open":[saved.cash,saved.fund],"rows":[],"projects":0}
 	# The company office and the home had other numbers before Pasar Baru.
 	if not saved.has("retail"): saved.office={20:100,21:101}.get(int(saved.get("office",-1)),saved.get("office",-1))
+	var old=not saved.has("bureau")
 	saved.erase("evidence")
 	saved.merge(d)
 	for part in ["inside","coach"]: saved[part].merge(d[part])
+	# Messages that do not match this career are taken back; they may come later.
+	if News.EVENTS.has(saved.news.id):
+		var when=News.EVENTS[saved.news.id].when
+		if (when.has("office") and not News.has_office(saved)) or (when.has("clean") and (saved.inside.dirty>0 or saved.story.bribes>0)): saved.news.id=""
+	saved.inside.mail=saved.inside.mail.filter(func(m): return m.type!="dilema" or Dilemma.fits(saved,m.id))
+	# Before 0.42 small gifts were punished. Those cases are dropped, and so is
+	# everything that only made sense with them.
+	if old:
+		saved.merge({"audit":0,"violations":[],"case":{},"cases":0},true)
+		saved.inside.mail=saved.inside.mail.filter(func(m): return not m.type in ["gossip","press","stage","plea","staff","vendor"])
+		if saved.errand.get("kind","")=="exam": saved.errand={}
 	return saved
 
 # Every roll is derived from the saved seed, so reloading cannot change it.
@@ -387,6 +401,7 @@ func equity() -> int:
 # Relations. Only what differs from the starting value is stored.
 const People=preload("res://src/people.gd")
 const Contact=preload("res://src/contact.gd")
+const Bureau=preload("res://src/bureau.gd")
 const Lots=preload("res://src/lots.gd")
 const Patron=preload("res://src/patron.gd")
 const Town=preload("res://src/town.gd")
@@ -663,7 +678,9 @@ func withdraw(amount:int) -> String:
 const TIERS=[
 	{"name":"Usaha awal","cap":5000000,"credit":1000000,"slots":1,"wins":0,"rep":0,"equity":0},
 	{"name":"Usaha berkembang","cap":100000000,"credit":25000000,"slots":2,"wins":3,"rep":25,"equity":2000000},
-	{"name":"Perusahaan besar","cap":2000000000,"credit":500000000,"slots":3,"wins":10,"rep":60,"equity":50000000}
+	{"name":"Perusahaan besar","cap":2000000000,"credit":500000000,"slots":3,"wins":10,"rep":60,"equity":50000000},
+	{"name":"Kontraktor nasional","cap":20000000000,"credit":5000000000,"slots":4,"wins":18,"rep":70,"equity":1000000000},
+	{"name":"Konglomerat","cap":500000000000,"credit":50000000000,"slots":4,"wins":28,"rep":80,"equity":10000000000}
 ]
 
 # Why the next tier is closed, or an empty string when it is open.
@@ -799,14 +816,16 @@ func reopen():
 	record("Lembaran baru. Pengalamanmu tetap tersimpan.")
 
 func proceed():
-	if not d.end in ["Miliarder Arunika",ENOUGH]: return
+	if not d.end in ["Miliarder Arunika","Triliuner Arunika",ENOUGH]: return
+	if d.end=="Triliuner Arunika": d.titan=true
 	if d.end!=ENOUGH: d.crowned=true
-	record("Karier berlanjut setelah Rp1 miliar." if d.end!=ENOUGH else "Kamu berubah pikiran. Karier berlanjut.")
+	record("Karier berlanjut setelah %s."%("Rp1 triliun" if d.titan else "Rp1 miliar") if d.end!=ENOUGH else "Kamu berubah pikiran. Karier berlanjut.")
 	d.end=""
 
 # Stopping early is an ending of its own, for those who are out of trouble.
+const TRILLION=1000000000000
 const ENOUGH="Cukup Sampai Sini"
-func can_stop() -> bool: return d.end=="" and d.business and not d.crowned and wealth()>=250000000 and d.case.is_empty() and d.audit==0 and d.arrears==0 and d.patron.debt==0
+func can_stop() -> bool: return d.end=="" and d.business and not d.crowned and wealth()>=250000000 and d.case.is_empty() and d.arrears==0 and d.patron.debt==0
 func stop() -> String:
 	if not can_stop(): return "Selesaikan dulu urusan yang masih terbuka."
 	d.end=ENOUGH
@@ -825,14 +844,14 @@ func published(public_job,share=1.0,kind=""):
 func contract(public_job,share=1.0,kind="",budget={}):
 	if kind=="": kind="seragam" if public_job else "atk"
 	var job=Catalog.JOBS[kind]
-	var limit=int(min(TIERS[budget.get("tier",d.tier)].cap,800000*pow(2,min(12,budget.get("wins",d.wins)))))
+	var limit=int(min(TIERS[budget.get("tier",d.tier)].cap,800000*pow(2,min(20,budget.get("wins",d.wins)))))
 	# Leave room for the costliest event, even at a price 20% below the limit.
 	var ratio=job.ratio-Town.ease_of(self,kind)
 	# Someone inside has the first part paid at once, so the same cash carries a larger contract.
 	var quick=public_job and Insider.rushed(self,kind)
 	var room=ratio+(.135 if public_job else -.145)-(Insider.RUSH if quick else 0.0)
 	var base=max(800000,min(limit,int(budget.get("free",d.fund-reserved())*share/room/100000)*100000))
-	return {"kind":kind,"field":job.field,"title":job.title,"ratio":ratio,"rush":quick,"work":job.work,"gov":public_job,"base":base,"fee":0 if public_job else int(base/80),"day":d.day,"need":(80 if public_job else 70)+job.need,"days":(5 if public_job else 3)+job.work,"rivals":rivals(public_job,base,kind)}
+	return {"kind":kind,"field":job.field,"title":Catalog.title(kind,base),"ratio":ratio,"rush":quick,"work":job.work,"gov":public_job,"base":base,"fee":0 if public_job else int(base/80),"day":d.day,"need":(80 if public_job else 70)+job.need,"days":(5 if public_job else 3)+job.work,"rivals":rivals(public_job,base,kind)}
 
 # Why a kind of work is still closed, or an empty string.
 func locked(kind:String) -> String:
@@ -871,7 +890,7 @@ func bidders(base:int) -> Array:
 		if firm=="CV Cakrawala" and d.wins>=12 or firm in d.inside.closed: continue
 		var state=d.market[firm]
 		var busy=state.jobs.filter(func(job): return job[0]<=d.day and d.day<job[1]).size()
-		if d.wins>0 and (busy>=Catalog.FIRMS[firm].cap or state.cash<base*.25): continue
+		if d.wins>0 and (busy>=Catalog.FIRMS[firm].cap or state.cash<base*.25 and not (base>TIERS[2].cap and Catalog.FIRMS[firm].cash>=1200000000)): continue
 		result.append(firm)
 	if result.is_empty(): result.append("PT Mega Niaga")
 	return result
@@ -947,8 +966,8 @@ func prepare(kind:String) -> String:
 # People a contract needs, and people without a project. The owner counts too.
 static func needed(base:int) -> int:
 	for i in TIERS.size():
-		if base<=TIERS[i].cap: return i+1
-	return TIERS.size()
+		if base<=TIERS[i].cap: return mini(i+1,3)
+	return 3
 
 func hands() -> int:
 	return maxi(0,1+capacity("ops")+desks()-active().size())
@@ -1091,12 +1110,10 @@ static func private_score(price,lowest,quality,timely):
 	return 40.0*lowest/price+0.35*quality+0.25*timely
 
 # Bigger gifts change more results, and leave more traces.
-const FAVOURS=[{"part":0.0,"win":17,"seen":33},{"part":.05,"win":45,"seen":45},{"part":.12,"win":80,"seen":65}]
+# lift: what the contract is quietly raised by afterwards. That is where the money is.
+const FAVOURS=[{"part":0.0,"win":17,"lift":0.0},{"part":.05,"win":45,"lift":.1},{"part":.12,"win":80,"lift":.25}]
 func favour(level:int,who="") -> int:
 	return Contact.cost(50000 if level==0 else maxi(100000*level,roundi(d.project.price*FAVOURS[level].part/1000)*1000),who)
-
-# Chance of a second proof, which is what a ruling needs.
-static func exposure(level:int,who="") -> int: return roundi(100-(100-Contact.seen(FAVOURS[level].seen,who))*.5)
 
 # who: the person behind the contract. Without a name it is the one who asked.
 func decide(choice,level=0,who=""):
@@ -1136,17 +1153,14 @@ func decide(choice,level=0,who=""):
 		strain(15)
 		if level>0:
 			var turned=roll(100)<Contact.win(FAVOURS[level].win,who)
-			q.roll=2 if roll(100)<Contact.seen(FAVOURS[level].seen,who) else (1 if turned and not win else 0)
+			q.roll=1 if turned and not win else 0
 			win=win or turned
-		var proof=[]
-		if choice==2 or roll(2)==0: proof.append("Mutasi kas" if choice==2 else "Nota pembelian")
-		if q.roll==2: proof.append("Keterangan saksi")
-		if roll(2)==0: proof.append("Catatan "+People.PEOPLE[who].name)
-		# A trace like any other: suspicion decides when somebody looks into it.
-		if not proof.is_empty(): Insider.trace(self,("Memberi uang "+money(gift) if choice==2 else "Memberi jam tangan")+" kepada "+People.PEOPLE[who].name+" untuk "+q.get("no",q.get("title","tender")),proof,who)
+			if turned: story+=" "+inflate(q,FAVOURS[level].lift)
+		q.dirty=true
+		Insider.trace(self,("Memberi uang "+money(gift) if choice==2 else "Memberi jam tangan")+" kepada "+People.PEOPLE[who].name+" untuk "+q.get("no",q.get("title","tender")),["Mutasi kas" if choice==2 else "Nota pembelian"],who)
 		# Interference reopens the evaluation. It never guarantees a win.
 		if level==0 and q.roll==1: win=roll(2)==0
-		story+=" "+["Janji palsu, hasil tidak berubah.","Panitia mengevaluasi ulang.","Seorang saksi melihatnya."][q.roll]
+		story+=" "+["Uangnya diterima, tetapi penilaian tidak berubah.","Panitia mengevaluasi ulang.","Uangnya diterima, tetapi penilaian tidak berubah."][q.roll]
 	q.report=story+"\n"+explain(outcome)
 	if win!=outcome.win: q.report+="\nEvaluasi ulang mengubah pemenang."
 	q.stage="sign" if win else "lost"
@@ -1172,16 +1186,14 @@ func decide(choice,level=0,who=""):
 	record("Keputusan tender • "+story)
 	return ""
 
-const HUNT=5
-# A light violation is punished, but only grave ones count towards the end.
-func violate(proof:Array,delay:int,act="Pemberian di luar kontrak",light=false):
-	d.violations.append({"day":d.day,"proof":proof.duplicate(),"act":act,"light":light})
-	# Gossip and the press come before the summons.
-	var opens=d.day+delay+HUNT
-	if d.audit==0:
-		d.inside.chase=d.day
-		d.inside.told=0
-	d.audit=opens if d.audit==0 else mini(d.audit,opens)
+# The same work at a higher price, signed by a friend.
+func inflate(q:Dictionary,part:float) -> String:
+	var extra=roundi(q.price*part/1000)*1000
+	var tax=q.get("tax",0)
+	q.price+=extra
+	if q.get("terms",false): q.tax=Terms.levy(q.price,q.profit+tax+extra,d.large,d.turnover)
+	q.profit+=extra-(q.get("tax",0)-tax)
+	return "Nilai kontrak dinaikkan %s."%money(extra)
 
 func sign_contract():
 	var q=d.project
@@ -1202,6 +1214,7 @@ func incident(job:String) -> String:
 	var kind=""
 	if d.wins in [1,2,4]: kind={1:"stock",2:"discount",4:"rain"}[d.wins]
 	elif d.wins>4 and roll(100)<Catalog.JOBS[job].chance: kind=Catalog.JOBS[job].risk if roll(3)>0 else Catalog.RISKS.keys()[roll(6)]
+	if kind!="" and not Catalog.suits(kind,job): kind=Catalog.JOBS[job].risk
 	if kind==d.last_event: kind=""
 	if kind!="": d.last_event=kind
 	return kind
@@ -1270,7 +1283,8 @@ func respond(choice:int) -> String:
 				d.integrity=clampi(d.integrity-15,0,100)
 				d.story.bribes+=1
 				strain(10)
-				Insider.trace(self,"Uang pelicin untuk pencairan "+q.no,["Mutasi kas"]+(["Keterangan staf"] if roll(100)<40 else []),desk)
+				q.dirty=true
+				Insider.trace(self,"Uang pelicin untuk pencairan "+q.no,["Mutasi kas"],desk)
 				q.due=d.day+1
 	q.cost+=extra
 	q.profit-=extra
@@ -1410,8 +1424,12 @@ func repair(delegate=false) -> String:
 func cancel() -> String:
 	var q=d.project
 	if not q.get("stage","") in ["ship","fix"]: return "Tidak ada kontrak berjalan."
-	if d.fund<q.dp: return "Uang yang sudah diterima "+money(q.dp)+" harus dikembalikan. Setor dana melalui Bank."
-	move(BUSINESS,client(q),q.dp,"Uang muka dikembalikan",q)
+	# What cannot be returned today becomes a debt, so nobody is stuck with a contract.
+	var back=mini(q.dp,maxi(0,d.fund))
+	if back>0: move(BUSINESS,client(q),back,"Uang muka dikembalikan",q)
+	if back<q.dp:
+		d.debt+=q.dp-back
+		owe(q.dp-back,"Uang muka")
 	d.rep=maxi(0,d.rep-10)
 	d.retry=d.day+1
 	d.project={}
@@ -1419,74 +1437,20 @@ func cancel() -> String:
 	record("Kontrak dibatalkan. Reputasi −10."+(" Jaminan %s hangus."%money(q.held) if q.get("held",0)>0 else ""))
 	return ""
 
-# Answers: 0 hand over documents, 1 deny, 2 confess.
+# Answers to an inspection: 0 hand over documents, 1 deny, 2 confess, 4 name
+# everybody. The first two send the file to a prosecutor.
 func reply(choice:int) -> String:
-	if d.case.get("stage","")!="exam": return "Tidak ada pemeriksaan yang menunggu."
-	d.case.reply=choice
+	if d.case.get("stage","")!="exam": return "Tidak ada inspeksi yang menunggu."
 	if choice==4 and not Insider.can_talk(self): return "Tidak ada nama yang bisa kamu buka."
+	d.case.reply=choice
 	d.integrity=clampi(d.integrity+[5,-10,10,0,20][choice],0,100)
 	if choice==4: Insider.blow_whistle(self)
 	if choice in [2,4]:
-		verdict(true)
+		Bureau.punish(self,true,choice==4)
 		return ""
 	if not spend(1,0): d.hour=23
-	d.case.stage="ruling"
-	d.case.due=d.day+2
-	record("Tanggapan disampaikan. Putusan hari %d."%d.case.due)
+	Bureau.advance(self,"jaksa")
 	return ""
-
-# Paying off the examiner. It may close the case, come back later, or be reported.
-const HUSH=[{"least":500000,"part":.01,"win":30},{"least":1500000,"part":.03,"win":55},{"least":4000000,"part":.08,"win":80}]
-# A small firm pays small money. A search has more eyes to close: twice the
-# price, and a smaller chance.
-func hush(level:int) -> int:
-	var least=roundi(HUSH[level].least*[.3,1.0,1.0][d.tier])
-	return maxi(least,roundi(wealth()*HUSH[level].part/1000)*1000)*(2 if d.case.get("raid",false) else 1)
-func hush_odds(level:int) -> int: return HUSH[level].win-(20 if d.case.get("raid",false) else 0)
-
-func bribe_examiner(level:int,agreed=0) -> String:
-	if d.case.get("stage","")!="exam": return "Tidak ada pemeriksaan yang menunggu."
-	var fee=agreed if agreed>0 else hush(level)
-	var purse=BUSINESS if d.business and d.fund-reserved()>=fee else PERSONAL
-	if purse==PERSONAL and d.cash<fee: return "Perlu %s di kas bebas atau uang pribadi."%money(fee)
-	move(purse,"Petugas pemeriksa",fee,"Pemberian uang")
-	d.integrity=clampi(d.integrity-25,0,100)
-	d.story.bribes+=1
-	strain(15)
-	if roll(100)<hush_odds(level):
-		d.case={}
-		record("Petugas menerima uangmu. Berkas pemeriksaan ditutup.")
-		# Silence that was bought does not always last.
-		if roll(100)<35: violate(["Rekaman telepon"]+(["Catatan bank"] if roll(2)==0 else []),12,"Menyuap petugas pemeriksa")
-		return ""
-	d.case.items.append({"day":d.day,"proof":["Uang sitaan","Laporan petugas"],"act":"Mencoba menyuap petugas pemeriksa"})
-	d.case.reply=3
-	verdict()
-	return ""
-
-# A finding needs two independent pieces of proof for the same violation.
-func verdict(confessed=false):
-	var guilty=confessed
-	var grave=confessed and d.case.items.is_empty()
-	for item in d.case.items:
-		if item.proof.size()<2 and not confessed: continue
-		guilty=true
-		if item.get("light",false): continue
-		grave=true
-		Insider.jail(self,item.get("who",""))
-	if guilty:
-		var loss=[15,25,10,35,20][d.case.get("reply",1)]
-		if grave: d.cases+=1
-		else: loss=ceili(loss*.5)
-		d.verdicts.append({"day":d.day,"items":d.case.items,"reply":d.case.get("reply",1),"loss":mini(loss,d.rep),"light":not grave})
-		d.rep=maxi(0,d.rep-loss)
-		d.ban=d.day+(7 if grave else 3)
-		for id in People.PEOPLE:
-			if id!="ibu" and acquainted(id) and People.PEOPLE[id].honest>=80: bond(id,-15,"Mendengar putusan pelanggaran")
-		record("Pelanggaran %s terbukti. Reputasi −%d, tender pemerintah ditutup %d hari."%["berat" if grave else "ringan",loss,7 if grave else 3])
-		if grave and d.cases>=2: d.end="Harga Sebuah Keputusan"
-	else: record("Bukti tidak cukup. Kasus ditutup dan akses dipulihkan.")
-	d.case={}
 
 # One day of one project.
 func advance(q:Dictionary):
@@ -1508,6 +1472,7 @@ func advance(q:Dictionary):
 			# Clients notice goods that are much worse or better than promised.
 			var shift=q.get("shift",0)
 			d.rep=clampi(d.rep+(-5 if late else (3 if shift<=-10 else (12 if shift>=3 else 10))),0,100)
+			if q.get("dirty",false) or q.has("thin") or q.has("fake") or not q.get("modes",[]).is_empty(): Bureau.gain(self,q.profit)
 			d.wins+=1
 			d.done+=1
 			if q.has("field"): d.skills[q.field]+=1
@@ -1610,7 +1575,7 @@ func agenda() -> Array:
 	if d.patron.debt>0: list.append([maxi(d.patron.due,d.day),"Batas utang Surya −"+money(d.patron.debt)])
 	if d.town.id!="": list.append([d.town.until,"Terakhir: "+Town.EVENTS[d.town.id].name.to_lower()])
 	if d.arrears>0: list.append([d.overdue+14,"Batas tunggakan "+money(d.arrears)])
-	if d.case.get("stage","")=="ruling": list.append([d.case.due,"Putusan pemeriksaan"])
+	if not d.case.is_empty(): list.append([d.case.due,{"exam":"Batas tanggapan inspeksi","jaksa":"Keputusan jaksa","sidang":"Putusan hakim"}[d.case.stage]])
 	if d.election.stage=="campaign": list.append([d.election.vote,"Pemilihan wali kota"])
 	if d.ban>d.day: list.append([d.ban,"Tender pemerintah dibuka lagi"])
 	list.sort_custom(func(a,b): return a[0]<b[0])
@@ -1623,9 +1588,9 @@ func dossier() -> Array:
 	var lines=[]
 	for i in d.verdicts.size():
 		var ruling=d.verdicts[i]
-		var acts=ruling.items.filter(func(item): return item.proof.size()>=2 or ruling.reply in [2,4])
+		var acts=ruling.items
 		for item in acts: lines.append("Putusan %d%s, hari %d\n%s (hari %d)\nBukti: %s"%[i+1," (ringan)" if ruling.get("light",false) else "",ruling.day,item.get("act","Pemberian di luar kontrak"),item.day,", ".join(item.proof) if not item.proof.is_empty() else "pengakuanmu"])
-		lines.append("Tanggapanmu: %s. Reputasi −%d."%[REPLIES[ruling.reply],ruling.loss])
+		lines.append("Tanggapanmu: %s. Reputasi −%d.%s"%[REPLIES[ruling.reply],ruling.loss," Denda %s."%money(ruling.fine) if ruling.get("fine",0)>0 else ""])
 	var running=active().filter(func(q): return q.stage in ["sign","ship","fix","work","wait"])
 	lines.append("Kerugian: kas usaha %s dibekukan%s, dan akses tender ditutup."%[money(d.fund),", %d kontrak senilai %s terhenti"%[running.size(),money(running.reduce(func(sum,q): return sum+q.price,0))] if not running.is_empty() else ""])
 	return lines
@@ -1677,17 +1642,14 @@ func sleep_day():
 	Patron.tick(self)
 	Town.tick(self)
 	Dilemma.tick(self)
-	if d.case.get("stage","")=="ruling" and d.day>=d.case.due: verdict()
-	# A mayor who owes you keeps the file in a drawer, until he is gone.
-	if d.audit>0 and d.day>=d.audit and d.case.is_empty() and d.end=="" and not Election.protected(self):
-		d.audit=0
-		d.case=Insider.summons(self)
-		d.violations=[]
-		record("Kantormu digeledah." if d.case.get("raid",false) else "Pemeriksaan dibuka. Tanggapanmu ditunggu.")
+	Bureau.tick(self)
 	var fresh=News.pick(d)
 	if fresh!="":
 		d.news.id=fresh
 		known(News.EVENTS[fresh].who)
-	if d.end=="" and wealth()>=1000000000 and d.audit==0 and d.case.is_empty() and d.arrears==0 and not d.crowned:
+	if d.end=="" and wealth()>=TRILLION and d.case.is_empty() and d.arrears==0 and not d.titan:
+		d.crowned=true
+		d.end="Triliuner Arunika"
+	elif d.end=="" and wealth()>=1000000000 and d.case.is_empty() and d.arrears==0 and not d.crowned:
 		d.end="Miliarder Arunika"
 	d.dawn={"wealth":wealth()}

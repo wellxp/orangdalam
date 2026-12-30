@@ -3,7 +3,7 @@ extends VBoxContainer
 # whole number of rupiah between zero and the ceiling.
 
 signal changed
-const LIMIT=3000000000
+const LIMIT=900000000000
 var value=0
 var base=0
 var ceiling=LIMIT

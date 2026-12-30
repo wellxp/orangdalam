@@ -67,37 +67,18 @@ func run():
 	# Gifts to the buyer: more money, better odds and more traces, never certain.
 	var share=[]
 	for level in 3:
-		var turned=0; var seen=0; var proven=0
+		var turned=0
 		for s in 600:
 			g=firm(); g.d.seed=s+1
 			var job=g.contract(false,.3,"atk"); q=g.estimate(job,job.base,70); q.rivals=[{"name":"PT Mega Niaga","price":int(job.base*.7),"quality":100,"timely":100}]
 			g.bid(q); var fund=g.d.fund; var fee=g.favour(level); g.decide(2,level)
 			if g.d.fund!=fund-fee: check(false,"fee")
-			turned+=int(q.stage=="sign"); proven+=int(g.d.inside.traces[0].proof.size()>=2)
-		share.append([turned/6.0,proven/6.0])
-		check(absf(turned/6.0-Career.FAVOURS[level].win)<6 and absf(proven/6.0-Career.exposure(level))<6,"odds as shown %d: %s"%[level,share[-1]])
+			turned+=int(q.stage=="sign")
+		share.append([turned/6.0])
+		check(absf(turned/6.0-Career.FAVOURS[level].win)<6,"odds as shown %d: %s"%[level,share[-1]])
 	check(share[0][0]<share[1][0] and share[1][0]<share[2][0] and share[2][0]<95,"rising, never certain")
 	g=firm(); var small=g.contract(false,.3,"atk"); g.bid(g.estimate(small,small.base,95)); g.d.fund=g.reserved()+1000
 	check(g.decide(2,2)!="" and g.d.project.stage=="offer","not with promised money")
-
-	# Gifts to the examiner.
-	for level in 3:
-		var closed=0; var later=0
-		for s in 400:
-			g=firm(); g.d.seed=s+1; g.d.case={"stage":"exam","items":[{"day":1,"proof":["Mutasi kas","Keterangan saksi"]}]}
-			var fund=g.d.fund; var fee=g.hush(level); var cases=g.d.cases
-			g.bribe_examiner(level)
-			if g.d.fund!=fund-fee or not g.d.case.is_empty(): check(false,"examiner fee")
-			if g.d.cases==cases: closed+=1; later+=int(g.d.audit>0)
-			elif g.d.cases!=cases+1 or g.d.rep!=25 or g.d.ban!=g.d.day+7: check(false,"reported")
-		check(absf(closed/4.0-Career.HUSH[level].win)<8 and later>0 and later<closed,"examiner %d closes %.0f%%"%[level,closed/4.0])
-	g=firm(); g.d.case={"stage":"exam","items":[]}; g.d.fund=0; g.d.cash=0; check(g.bribe_examiner(0)!="" and g.d.case.stage=="exam","empty pockets")
-	g=firm(); g.d.cases=1; g.d.seed=1
-	while true:
-		copy=Career.new(); copy.d=g.d.duplicate(true); copy.d.case={"stage":"exam","items":[]}; copy.bribe_examiner(0)
-		if copy.d.cases==2: break
-		g.d.seed+=1
-	check(copy.d.end=="Harga Sebuah Keputusan" and "menyuap" in "\n".join(copy.dossier()),"second ruling ends the career")
 
 	# Leases.
 	g=firm(); g.d.cash=5000000; var worth=g.wealth()
@@ -168,7 +149,5 @@ func run():
 	scene.offer_vehicle("mobil"); click("Sewa"); check(scene.homestead.car!=null and heading()=="Rumah dan kendaraan","rented car at home")
 	scene.offer_home(2); click("Sewa"); check(scene.homestead.shown[0]==2,"rented home"); scene.offer_home(2); click("Berhenti"); check(scene.homestead.shown[0]==0,"moved out")
 	scene.d.energy=30; scene.open_service(0); click("Makan"); click("Nasi"); check(scene.d.energy==70 and heading()=="Makan di Warung Ibu","eat at the stall")
-	scene.d.case={"stage":"exam","items":[]}; scene.examination(); await settle(); check(scene.list.get_global_rect().end.y<710,"examination fits"); click("Suap petugas supaya"); var cases=scene.d.cases; scene.list.get_child(2).pressed.emit(); check(heading()=="Antar amplop","carried by hand"); scene.d.hour=20; scene.travel(scene.Errand.STOP); click("Serahkan")
-	check(heading() in ["Amplop berpindah tangan","Suap dilaporkan"] and scene.d.case.is_empty() and (heading()=="Suap dilaporkan")==(scene.d.cases>cases),"examiner page "+heading())
 	print(checks," portal checks, ",errors," failures")
 	quit(1 if errors else 0)

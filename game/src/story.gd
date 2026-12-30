@@ -25,11 +25,42 @@ const BEATS=[
 		["Diam saja","“Saya mengerti. Kalau berubah pikiran, Anda tahu tempatnya.” Map itu kembali ke laci.",{"integrity":-10}]]},
 	{"id":"kabar","who":"Ratih, Komisi Integritas","text":""},
 	{"id":"pekerja","who":"Ibu","text":"“CV Cakrawala tutup. Empat puluh pekerjanya datang ke warung, bertanya apakah kamu membuka lowongan.”\n\n“Mereka tidak ikut mengatur tender, Nak. Mereka seperti Bapakmu dulu.”","choices":[
-		["Terima mereka  •  Rp20.000.000","Bengkelmu penuh lagi. Seorang operator tua mengenali mesin pertama milik Pak Hasan.",{"fund":-20000000,"integrity":5,"rep":10}],
+		["Terima mereka  •  Rp20.000.000","Empat puluh orang punya pekerjaan lagi. Seorang operator tua bercerita pernah dilatih Pak Hasan.",{"fund":-20000000,"integrity":5,"rep":10}],
 		["Belum sanggup menampung","Ibu mengangguk, lalu membagikan nasi bungkus kepada mereka sebelum pulang.",{}]]},
-	{"id":"ujung","who":"Rani","text":"“Sedikit lagi Rp1 miliar. Dulu kamu ke sini naik motor pinjaman, membawa nasi bungkus.”\n\n“Apa pun angkanya nanti, orang akan mengingat caramu sampai ke sana.”"},
-	{"id":"peringatan","who":"Rani","text":"“Audit menemukan pemberianmu. Beberapa klien sudah bertanya kepadaku.”\n\n“Kamu masih bisa memperbaikinya. Tapi satu temuan lagi, usahamu dibekukan. Jangan sampai berakhir seperti orang yang menjatuhkan Bapakmu.”"}
+	{"id":"ujung","who":"Rani","text":"“Dulu kamu ke sini naik motor pinjaman, membawa nasi bungkus. Sekarang orang menyebut nama usahamu tanpa perlu dijelaskan.”\n\n“Apa pun angkanya nanti, orang akan mengingat caramu sampai ke sana.”"},
+	{"id":"peringatan","who":"Rani","text":"“Putusan pengadilanmu ada di koran. Beberapa klien sudah bertanya kepadaku.”\n\n“Kamu masih bisa memperbaikinya. Tapi satu putusan bersalah lagi, usahamu dibekukan. Jangan sampai berakhir seperti orang yang menjatuhkan Bapakmu.”"}
 ]
+
+# What the player told Ibu before leaving: the answer, what she says to it, and
+# how it comes back at the first bribe, in court and at the end.
+const VOWS=[
+	["Membuktikan Bapak benar.","“Kalau begitu, menanglah dengan cara yang bisa kamu ceritakan ke Ibu.”",
+		"Kamu pernah berjanji kepada Ibu untuk membuktikan Bapak benar.","“Kamu bilang mau membuktikan Bapak benar. Sekarang Ibu yang harus menjelaskan namamu kepada tetangga.”",
+		["Ibu menaruh foto Bapak di samping kontrak terakhirmu. “Kamu sudah membuktikannya.”","Kamu dulu ingin membuktikan Bapak benar. Yang terbukti, kamu belajar dari orang yang mengalahkannya."]],
+	["Tidak mau kalah lagi, apa pun caranya.","“Hati-hati dengan kata ‘apa pun’, Nak. Orang yang mengalahkan Bapakmu juga bilang begitu.”",
+		"Kamu pernah bilang kepada Ibu: apa pun caranya. Sekarang kamu tahu artinya.","“Apa pun caranya, katamu dulu. Ini juga termasuk caranya, Nak?”",
+		["Kamu dulu bilang apa pun caranya. Ternyata kamu tidak pernah membutuhkannya.","Kamu menang dengan cara yang dulu mengalahkan Bapak. Ibu tidak pernah bertanya."]],
+	["Yang penting Ibu tidak susah lagi.","“Ibu tidak susah selama kamu pulang.” Ibu menyelipkan Rp250.000 dari laci warung ke tanganmu.",
+		"Kamu melakukan ini supaya Ibu tidak susah lagi. Ibu tidak tahu, dan kamu tidak berniat bercerita.","“Ibu bisa hidup dari warung ini. Yang tidak bisa Ibu tanggung, kamu tidak pulang.”",
+		["Ibu masih membuka warungnya tiap pagi, karena senang, bukan karena harus.","Ibu tidak kekurangan apa pun lagi, kecuali jawaban dari mana semuanya berasal."]]
+]
+const GIFT=250000
+
+static func answered(d:Dictionary) -> int: return d.story.get("vow",-1)
+
+# Minus one: the player left the scene without an answer.
+static func vow(game,index:int):
+	var d=game.d
+	if d.story.has("vow"): return
+	d.story.vow=index
+	if index<0: return
+	if index==0: d.integrity=clampi(d.integrity+5,0,100)
+	if index==2: game.move("Ibu",game.PERSONAL,GIFT,"Bekal dari Ibu")
+	game.record("Kepada Ibu  •  "+VOWS[index][0])
+
+# moment 2: the first bribe, 3: in court.
+static func recall(d:Dictionary,moment:int) -> String:
+	return "" if answered(d)<0 else VOWS[answered(d)][moment]
 
 static func fresh() -> Dictionary:
 	return {"told":{},"reports":0,"bribes":0,"gov":0}
@@ -65,6 +96,8 @@ static func migrate(d:Dictionary):
 		if ready(beat.id,d) and not beat.has("choices") and beat.id!="kabar": d.story.told[beat.id]=0
 
 static func body(beat:Dictionary,d:Dictionary) -> String:
+	if beat.id=="prolog" and answered(d)>=0: return VOWS[answered(d)][1]+"\n\n“Mulai dari yang kecil dulu: antar nasi ini ke tempat Rani.”"
+	if beat.id=="map" and d.story.get("door",false): return beat.text.replace("Surya. Orang yang mengirimimu pesan saat tender pertamamu.","Dua orang di balik celah pintu itu kini punya nama. Dan Surya pernah mengirimimu pesan.")
 	if beat.id!="kabar": return beat.text.replace("{nama}",d.name if d.name!="" else "Nak")
 	match d.story.told.get("saksi",2):
 		0: return "“Berkat kesaksian Anda, Surya mengaku. Hendra ditahan pagi ini.”\n\n“Putusan tender sepuluh tahun lalu dibatalkan. Nama Pak Hasan dipulihkan.”"
@@ -97,7 +130,7 @@ static func chapter(d:Dictionary) -> int:
 	return 3 if d.wins<12 else 4
 
 static func aim(d:Dictionary) -> String:
-	return ["Kumpulkan modal dari Ibu dan Rani, lalu daftarkan usaha.","Menangkan dan selesaikan satu proyek swasta.","Bangun reputasi dan coba tender pemerintah. Cari tahu siapa Surya.","Tentukan sikapmu terhadap Surya dan Hendra.","Capai kekayaan bersih Rp1 miliar tanpa temuan audit kedua."][chapter(d)]
+	return ["Kumpulkan modal dari Ibu dan Rani, lalu daftarkan usaha.","Menangkan dan selesaikan satu proyek swasta.","Bangun reputasi dan coba tender pemerintah. Cari tahu siapa Surya.","Tentukan sikapmu terhadap Surya dan Hendra.","Capai kekayaan bersih Rp1 miliar, lalu Rp1 triliun, tanpa dua putusan bersalah."][chapter(d)]
 
 static func shop(k:int,d:Dictionary) -> String:
 	if k==0:
@@ -137,6 +170,7 @@ static func epilogue(d:Dictionary) -> String:
 	if d.end=="Harga Sebuah Keputusan": return "Usahamu dibekukan karena pelanggaran berulang. Di warung, Ibu menyimpan map Bapak di laci yang sama. Kali ini ada namamu di dalamnya."
 	if d.end=="Mulai Lagi": return "Papan nama usahamu diturunkan sore itu. Ibu menaruh sepiring nasi di meja. “Bapakmu berhenti di titik ini. Kamu tidak harus.” Bank menutup sisa utang dari aset usaha. Tabungan pribadi, nama dan pengalamanmu tetap milikmu."
 	var lines=["Dari warung Ibu, kini kamu seorang miliarder."]
+	if d.end=="Triliuner Arunika": lines=["Satu triliun. Ibu bertanya berapa nolnya, lalu tertawa karena kamu juga harus menghitungnya."]
 	if d.end=="Cukup Sampai Sini": lines=["Kamu menutup buku sebelum angkanya sampai satu miliar. Sore itu kamu membantu Ibu menutup warung, dan tidak ada telepon yang harus diangkat."]
 	if d.get("patron",{}).get("taken",0)>0: lines.append("Modal besarmu yang pertama datang dari tas Surya.")
 	if d.get("town",{}).get("fallen",0)>=2: lines.append("%d pesaing yang pernah merajai kota ini kalah di tanganmu."%d.town.fallen)
@@ -144,6 +178,7 @@ static func epilogue(d:Dictionary) -> String:
 	if told.get("mesin",-1)==0: lines.append("Rani kini memimpin percetakan yang memakai nama Hasan.")
 	if told.get("pekerja",-1)==0: lines.append("Empat puluh keluarga kembali bekerja.")
 	lines.append({"clean":"Kamu sampai di sini tanpa pernah membayar orang dalam.","paid":"Hanya kamu yang tahu berapa yang pernah kamu bayar kepada orang dalam.","secret":"Kamu tidak pernah membayar orang dalam, tetapi ada keputusan yang tidak pernah kamu ceritakan kepada Ibu."}[conscience(d)])
+	if answered(d)>=0: lines.append(VOWS[answered(d)][4][0 if conscience(d)=="clean" and d.get("inside",{}).get("dirty",0)==0 else 1])
 	lines.append_array(preload("res://src/insider.gd").epilogue(d))
 	var ruler=preload("res://src/election.gd").epilogue(d)
 	if ruler!="": lines.append(ruler)

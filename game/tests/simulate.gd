@@ -26,8 +26,6 @@ func scheme(g,rng):
 	else:
 		g.meet(id)
 		Career.Insider.treat(g,id)
-	var items=Career.Insider.open_items(g)
-	if not items.is_empty() and rng.randf()<.2: Career.Insider.cover(g,items[0],rng.randi_range(0,2))
 
 func _initialize():
 	var faults={}
@@ -35,7 +33,7 @@ func _initialize():
 	var wins=[]
 	var firsts=[]
 	var grown=[]
-	var tiers=[[],[]]
+	var tiers=[[],[],[],[]]
 	var loans=0
 	var missed=0
 	var failed=0
@@ -50,6 +48,7 @@ func _initialize():
 	var won=0
 	var files=0
 	var hushed=[0,0]
+	var cases={}
 	var gifts=[[0,0],[0,0],[0,0]]
 	var shopped=0
 	var leases=0
@@ -120,8 +119,14 @@ func _initialize():
 			if run%5==2 and g.eat(rng.randi_range(0,2))=="": meals+=1
 			for step in 24:
 				if g.d.end!="" or g.d.day!=today: break
-				if g.d.case.get("stage","")=="exam" and not careful and rng.randf()<.3 and g.bribe_examiner(rng.randi_range(0,2))=="":
-					hushed[0 if g.d.case.is_empty() and g.d.ban<=g.d.day else 1]+=1
+				if not careful and rng.randf()<.3:
+					for id in Career.Bureau.reachable(g):
+						if Career.Bureau.bribe(g,id,rng.randf()<.5)=="":
+							hushed[1 if Career.Bureau.tried(g,id) else 0]+=1
+							break
+				if not g.d.case.is_empty(): cases[g.d.case.stage]=cases.get(g.d.case.stage,0)+1
+				if careful and g.d.bureau.total>0: faults["clean total %d"%run]=true
+				if Career.Bureau.safe(g) and not g.d.case.is_empty(): faults["small case %d"%run]=true
 				if g.d.end!="": break
 				if g.d.case.get("stage","")=="exam" and (careful or g.reply(rng.randi_range(0,4) if rng.randi_range(0,3)>0 else 4)!=""): g.reply(0)
 				if not careful and g.d.business: scheme(g,rng)
@@ -184,7 +189,6 @@ func _initialize():
 								tempo+=int(not g.d.suppliers.owed.is_empty())
 								# Goods bought stay in the books at cost.
 								if g.wealth()!=worth or q.paid-before[0]!=ask: faults["stock value"]=true
-						if not careful and rng.randf()<.5 and Career.Shop.nota(g,q,q.basket[0].shop)=="": schemes.nota=schemes.get("nota",0)+1
 						if q.cost<q.get("paid",0): faults["shopping total"]=true
 					if (g.deliver(g.available("ops")!="") if q.stage=="ship" else g.repair())!="":
 						if g.d.cash>0: g.transfer(g.d.cash)
@@ -197,7 +201,7 @@ func _initialize():
 			stuck=stuck+1 if mark==last and not g.d.project.is_empty() else 0
 			last=mark
 			# Papers can hold a payment for two weeks.
-			if stuck>18: faults["stuck %d %s"%[run,g.d.project.stage]]=true
+			if stuck>18: faults["stuck %d %s day %d fund %d %s"%[run,g.d.project.stage,g.d.day,g.d.fund,g.repair() if g.d.project.stage=="fix" else ""]]=true
 			if g.d.fund<0 or g.d.cash<0: faults["negative %d"%run]=true
 			if g.d.day%30==0 and g.audit_book()!="": faults["book %d: %s"%[run,g.audit_book()]]=true
 			for key in ["energy","stress","rep","integrity"]:
@@ -210,14 +214,16 @@ func _initialize():
 				if not g.d.loan.is_empty() and g.d.loan.left>0 and g.d.loan.due==g.d.day+1: expected+=g.d.loan.interest
 				for member in g.d.crew:
 					if member.due==g.d.day+1: expected+=Career.CREW[member.id].wage
-				for p in g.active():
-					# Accepted work turns its cost into the price owed.
-					if p.stage=="work" and p.ready==g.d.day+1 and (p.quality>=p.need or p.has("thin")):
-						var fine=mini(roundi(p.price*.05),roundi(p.price*.001)*maxi(0,g.d.day+1-p.deadline))
-						expected-=p.price-p.cost-fine-(Career.Terms.levy(p.price,p.profit+p.tax-fine,g.d.large,g.d.turnover) if p.get("terms",false) else 0)
+				var accepted=g.active().filter(func(p): return p.stage=="work" and p.ready==g.d.day+1 and (p.quality>=p.need or p.has("thin")))
+				# An unanswered bill from Surya grows by itself.
+				var bill=g.d.patron.debt
 				var tally=g.d.ledger.rows.size()
 				g.sleep_day()
-				for row in g.d.ledger.rows.slice(tally): if str(row[5]).begins_with("Sewa ") or row[5] in ["Biaya hidup","Perbaikan garansi","Gaji titipan"]: expected+=row[4]
+				expected+=maxi(0,g.d.patron.debt-bill) if bill>0 else 0
+				# Accepted work turns its cost into the price owed. The tax depends on the
+				# turnover of that night, so it is read from the project itself.
+				for p in accepted: expected-=p.price-p.cost-p.get("penalty",0)-(p.tax if p.get("terms",false) else 0)
+				for row in g.d.ledger.rows.slice(tally): if str(row[5]).begins_with("Sewa ") or row[5] in ["Biaya hidup","Perbaikan garansi","Gaji titipan","Denda dan uang pengganti"]: expected+=row[4]
 				# Consequences nobody opened in time: bills cost, repayments add.
 				for row in g.d.ledger.rows.slice(tally): if str(row[5]).begins_with("Urusan dengan "): expected+=row[4] if row[2]==g.BUSINESS else -row[4]
 				if g.wealth()!=before-expected: faults["payment %d day %d: %d"%[run,g.d.day,g.wealth()-before+expected]]=true
@@ -231,13 +237,14 @@ func _initialize():
 	print("Won %d of %d bids; public %d of %d; %d papers prepared"%[won,bids,public[1],public[0],files])
 	print("Projects per career min %d median %d max %d; first payment median day %d; tenth project median day %d (%d careers)"%[wins[0],wins[50],wins[-1],firsts[50],grown[grown.size()/2] if grown else 0,grown.size()])
 	for list in tiers: list.sort()
-	for i in 2: print(Career.TIERS[i+1].name,": ",tiers[i].size()," careers, median day ",tiers[i][tiers[i].size()/2] if tiers[i] else 0)
+	for i in 4: print(Career.TIERS[i+1].name,": ",tiers[i].size()," careers, median day ",tiers[i][tiers[i].size()/2] if tiers[i] else 0)
 	print("Hired %d; %d bids beside another project; at most %d at once"%[hires,parallel,most])
 	print("Kinds ",fields.size()," ",fields)
 	print("Rivals per tender ",crowd)
 	print("News kinds %d of %d: "%[told.size(),Career.News.EVENTS.size()],told)
-	print("Bribes tried while losing, won, by size %s; examiners paid off %d, reported %d; %d items bought; %d leases; %d meals"%[gifts,hushed[0],hushed[1],shopped,leases,meals])
+	print("Bribes tried while losing, won, by size %s; officials paid off %d, refused %d; %d items bought; %d leases; %d meals"%[gifts,hushed[0],hushed[1],shopped,leases,meals])
 	print("Tempo ",tempo)
+	print("Days in court ",cases)
 	print("Schemes ",schemes)
 	print("Loans %d, with arrears %d, liquidated %d"%[loans,missed,failed])
 	print("Longest book %d rows"%rows)

@@ -5,6 +5,7 @@ const Story=preload("res://src/story.gd")
 const LOCALS=["Female_04","03","Female_09","10","17_Police","10","Female_04","03","Female_09"]
 const Office=preload("res://src/office.gd")
 const Store=preload("res://src/store.gd")
+const Residence=preload("res://src/residence.gd")
 var office:Office
 var schedule=preload("res://src/schedule.gd").new()
 var fraction=0.0
@@ -34,6 +35,7 @@ var veil=preload("res://src/veil.gd").new()
 var pace:Button
 const Icon=preload("res://src/hud_icon.gd")
 var readings={}
+var stain:PanelContainer
 var tiles={}
 var keycap
 var hint_text
@@ -46,6 +48,9 @@ var evening={}
 var asking={}
 var dusk=preload("res://src/dusk.gd").new()
 var host=preload("res://src/host.gd").new()
+# Story scenes on their own stage, while one is running. Tests ask for them.
+var staging=true
+var scene:Node3D
 # The title screen, while it is open.
 var front:Control
 var room:CenterContainer
@@ -74,6 +79,13 @@ var overlay
 var list
 var info
 var scars:Node3D
+# Messages leave by themselves. The diary in the bank keeps the latest ones.
+const NOTE_WIDE=380.0
+const COACH_TIME=14.0
+var noted=""
+var note_left=0.0
+var coach_line=""
+var coach_left=0.0
 var coach_box
 var coach_text
 var walked=0.0
@@ -100,6 +112,7 @@ func _ready():
 		if DisplayServer.get_name()=="headless": get_window().size=Vector2i(1280,720)
 		telling=false
 		reporting=false
+		staging=false
 	else:
 		game.load_game()
 		settings.load_file()
@@ -296,6 +309,7 @@ func obstacle(pos,size):
 
 # While a page is open, the player and the nearest speaker take turns.
 func _process(dt):
+	age_notes(dt)
 	var partner=null
 	for other in get_tree().get_nodes_in_group("talk"):
 		if other==voice: continue
@@ -318,6 +332,7 @@ func gap(other) -> float: return other.body.global_position.distance_to(player.g
 
 func _physics_process(dt):
 	if front: return show_off(dt)
+	if scene: return
 	light_up()
 	host.greet(player.position,overlay.visible,dt)
 	if overlay.visible: return
@@ -395,14 +410,11 @@ func answer_door():
 		var hours=absence(d.errand.who)
 		home_now=minutes()<hours[0] or minutes()>=hours[1]
 	if home_now:
-		if host.open(d.errand.who,host_name(d.errand),spot(Errand.STOP),not shop_front(spot(Errand.STOP))): sound.play("pintu",-4)
+		if host.open(d.errand.who,host_name(d.errand),spot(Errand.STOP)): sound.play("pintu",-4)
 	elif host.shut() and not office: sound.play("pintu",-4)
 	if host.witness and (office or player.position.distance_to(host.witness.position)>14): host.leave()
 
 func host_name(e:Dictionary) -> String: return Career.Election.name_of(d.election.mayor) if e.who=="wali" and d.election.mayor!="" else e.label.left(1).to_upper()+e.label.substr(1)
-
-func shop_front(at:Vector3) -> bool:
-	return city.kampung.ruko_lots.any(func(lot): return lot.grow_individual(0,0,0,2.2).has_point(Vector2(at.x,at.z)))
 
 # A driver who has waited long enough for the player sounds the horn.
 func complain():
@@ -497,6 +509,7 @@ func nearest():
 	return -1
 
 func _unhandled_input(event):
+	if scene: return
 	if event is InputEventMouseButton and event.pressed and not overlay.visible:
 		if event.button_index==MOUSE_BUTTON_WHEEL_UP: zoom_by(1/1.1)
 		if event.button_index==MOUSE_BUTTON_WHEEL_DOWN: zoom_by(1.1)
@@ -559,7 +572,7 @@ func listen():
 	for row in d.ledger.rows.slice(before.rows):
 		if row[Career.TO] in [Career.PERSONAL,Career.BUSINESS]: money+=row[Career.AMOUNT]
 		if row[Career.FROM] in [Career.PERSONAL,Career.BUSINESS]: money-=row[Career.AMOUNT]
-	if now.end!="" and before.end=="": sound.play("menang" if now.end=="Miliarder Arunika" else "awas")
+	if now.end!="" and before.end=="": sound.play("menang" if now.end in ["Miliarder Arunika","Triliuner Arunika"] else "awas")
 	elif now.case=="exam" and before.case!="exam": sound.play("awas")
 	elif now.bids==before.bids and now.stage!=before.stage and now.stage in ["sign","lost"]: sound.play("menang" if now.stage=="sign" else "kalah")
 	elif money>0: sound.play("masuk")
@@ -680,9 +693,9 @@ func reading(row,key:String,tip:String):
 	cell.tooltip_text=tip
 	cell.mouse_filter=Control.MOUSE_FILTER_STOP
 	row.add_child(cell)
-	cell.add_child(Icon.new(key,GOLD,19*settings.text))
+	cell.add_child(Icon.new("uang" if key=="korupsi" else key,GOLD,19*settings.text))
 	var gauge=null
-	if key in ["energi","stres"]:
+	if key in ["energi","stres","audit"]:
 		gauge=meter(0,Color.WHITE,Color("3a5363"))
 		gauge.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 		cell.add_child(gauge)
@@ -736,6 +749,13 @@ func make_ui():
 	facts.add_theme_constant_override("separation",roundi(14*settings.text))
 	readings={}
 	for item in [["hari","Hari ke berapa"],["jam","Jam. Pukul 23.00 kamu beristirahat otomatis"],["energi","Energi. Pulih dengan makan, istirahat dan tidur"],["stres","Stres. Di atas 80 pekerjaan makan lebih banyak energi"],["uang","Uang pribadi"],["usaha","Kas usaha"]]: reading(facts,item[0],item[1])
+	# The two numbers of the dark side, once there is something to count.
+	stain=chip(layer)
+	stain.mouse_filter=Control.MOUSE_FILTER_STOP
+	stain.tooltip_text="Klik untuk melihat total korupsi dan risiko inspeksi"
+	stain.gui_input.connect(func(event): if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and not overlay.visible: risk_page())
+	reading(stain.get_child(0),"korupsi","Total korupsi: laba dari semua proyek yang dimenangkan atau dijalankan lewat suap")
+	reading(stain.get_child(0),"audit","Risiko inspeksi. Di 100% Komisi Integritas datang")
 	pace=button(top,"1×",change_pace)
 	pace.tooltip_text="Kecepatan waktu  [T]"
 	var lens=VBoxContainer.new()
@@ -763,6 +783,8 @@ func make_ui():
 		gap.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	tiles={}
 	for item in [["peta","Peta",open_map,"Peta kota dan ojek gratis  [G]"],["tender","Tender",tenders,"Cari tender dan lihat proyek aktif"],["usaha","Usaha",business,"Tingkat usaha, staf dan kantor"],["bank","Bank",bank,"Transaksi, setoran dan pinjaman"],["ponsel","Ponsel",phone,"Pesan, kalender dan aplikasi  [P]"],["menu","Menu",menu,"Simpan, pengaturan dan bantuan  [Esc]"]]: tiles[item[0]]=tile(top,item[0],item[1],item[2],item[3])
+	# Below the first row, or below the buttons when large text gives them a row.
+	stain.position=Vector2(18,18+bar.get_combined_minimum_size().y+8) if settings.text==1 else Vector2(18,top.position.y+top.get_combined_minimum_size().y+8)
 	var bottom=HBoxContainer.new()
 	layer.add_child(bottom)
 	bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE,Control.PRESET_MODE_MINSIZE,18)
@@ -792,21 +814,32 @@ func make_ui():
 		hint.grow_vertical=Control.GROW_DIRECTION_BEGIN
 		hint.position=Vector2(18,-18-bottom.get_combined_minimum_size().y-8-hint.get_combined_minimum_size().y)+Vector2(0,get_viewport().get_visible_rect().size.y)
 	coach_box=chip(layer)
-	coach_box.get_child(0).add_child(Icon.new("misi",GOLD,20*settings.text))
-	coach_text=label(coach_box.get_child(0),"",16,PAPER)
+	coach_box.get_child(0).add_child(Icon.new("misi",GOLD,16*settings.text))
+	coach_text=label(coach_box.get_child(0),"",14,PAPER)
 	coach_text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	coach_text.custom_minimum_size.x=430*settings.text
-	var skip=button(coach_box.get_child(0),"Lewati",end_coaching)
+	coach_text.custom_minimum_size.x=300*settings.text
+	var skip=Button.new()
+	skip.text="Lewati"
+	skip.flat=true
+	skip.focus_mode=Control.FOCUS_NONE
+	skip.add_theme_font_size_override("font_size",roundi(13*settings.text))
+	skip.add_theme_color_override("font_color",GOLD)
+	skip.pressed.connect(end_coaching)
+	coach_box.get_child(0).add_child(skip)
 	skip.tooltip_text="Matikan petunjuk. Buku Panduan tetap ada di ponsel"
 	coach_box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	coach_box.grow_vertical=Control.GROW_DIRECTION_BEGIN
 	coach_box.hide()
 	guide("")
-	info=label(layer,"",18,PAPER)
-	info.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	info=label(layer,"",14,PAPER)
+	info.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	info.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	info.max_lines_visible=3
+	info.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	info.position.y=89 if settings.text==1 else 34+2*top.get_combined_minimum_size().y+16
-	info.grow_horizontal=Control.GROW_DIRECTION_BOTH
+	info.set_meta("top",info.position.y)
 	info.add_theme_stylebox_override("normal",style(Color("14685c")))
+	info.hide()
 	overlay=ColorRect.new()
 	overlay.color=Color(.02,.07,.12,.58)
 	layer.add_child(overlay)
@@ -848,6 +881,7 @@ func rebuild_ui():
 	last_address=Vector2.INF
 	make_ui()
 	set_pace(pace_before)
+	place_note()
 	if not office: refresh_exterior_hud()
 	update_ui()
 
@@ -871,6 +905,8 @@ func goal():
 	if Errand.active(game): return [Errand.STOP,"Antar amplop  /  "+Errand.home_name(d.errand),errand_page]
 	if d.hour>=21 and not at_home(): return [1,"Pulang dan tidur  /  sebelum 23.00"]
 	if d.arrears>0: return [-1,"Bayar tunggakan  /  "+Career.money(d.arrears)]
+	if not d.case.is_empty(): return [-1,"%s  /  sampai hari %d"%[Career.Bureau.NAMES[d.case.stage],d.case.due],case_status]
+	if Career.Bureau.risk(game)>=50: return [-1,"Urus inspektur  /  risiko %d%%"%Career.Bureau.risk(game),risk_page]
 	var due=game.urgent()
 	if due!=null: return [-1,"Proyek aktif  /  "+due.title]
 	if d.business and game.active().size()>=game.slots(): return [-1,"Menunggu pelunasan  /  "+d.project.title]
@@ -881,7 +917,6 @@ func goal():
 	if d.wins==0: return [3,"Ajukan penawaran ATK"]
 	if game.hurdle()=="": return [-1,"Naikkan tingkat usaha"]
 	if d.story.gov==0 and game.barrier()=="": return [4,"Coba tender pemerintah"]
-	if Career.Insider.heat(game)>=40 and d.case.is_empty(): return [-1,"Urus jejakmu  /  kecurigaan %d"%Career.Insider.heat(game),traces]
 	if d.election.stage=="campaign" and d.coach.seen.get("sikap",0)!=d.election.round: return [-1,"Tentukan sikap di pemilihan",election]
 	if d.coach.met=="yes" and d.inside.ring.is_empty() and d.inside.dirty==0 and game.reachable("bayu")=="": return [-1,"Dekati Bayu  /  relasi %d dari 60"%game.relation("bayu") if game.relation("bayu")<60 else "Ajak Bayu kerja sama",person_page.bind("bayu")]
 	if Career.Retail.count(game)==0 and d.tier>=1 and d.fund-game.reserved()>=30000000 and not d.coach.seen.has("toko"): return [26,"Buka toko pertamamu"]
@@ -906,13 +941,20 @@ func refresh_bar():
 		readings[item[0]][1].text=Career.money(item[1]) if absi(item[1])<1000000 else "Rp"+Career.Portal.short(item[1])
 		readings[item[0]][0].tooltip_text=item[2]+"  "+Career.money(item[1])
 	readings.usaha[0].visible=d.business
+	var warm=Career.Bureau.risk(game)
+	stain.visible=d.bureau.total>0 or not d.case.is_empty()
+	info.position.y=maxf(info.get_meta("top"),stain.position.y+stain.get_combined_minimum_size().y+10 if stain.visible else 0.0)
+	readings.korupsi[1].text="Total korupsi Rp"+Career.Portal.short(d.bureau.total)
+	readings.audit[1].text=Career.Bureau.NAMES[d.case.stage] if not d.case.is_empty() else "Risiko inspeksi %d%%"%warm
+	readings.audit[2].value=100 if not d.case.is_empty() else warm
+	readings.audit[2].get_theme_stylebox("fill").bg_color=Color("ef6a5b") if warm>=50 or not d.case.is_empty() else Color("e9b44c")
 
 # Small red marks on the buttons that want attention.
 # Work done badly on purpose stands in front of the office that paid for it,
 # until somebody repairs it.
 func refresh_scars():
 	var broken={}
-	for scar in d.inside.harm: if scar.state in ["seen","left"]: broken[int(scar.place)]=true
+	for scar in d.inside.harm: if scar.state in ["seen","left"] and scar.get("gov",true): broken[int(scar.place)]=true
 	if broken.keys()==scars.get_meta("shown",[]): return
 	scars.set_meta("shown",broken.keys())
 	for child in scars.get_children(): child.queue_free()
@@ -964,14 +1006,42 @@ func update_ui():
 		porch.position=spot(Errand.STOP)+Vector3(0,5.6,-.4)
 	else: trail.clear()
 	refresh_coach()
-	info.visible=game.message!=""
-	info.text=game.message
+	if game.message!=noted: note(game.message)
 	d.pos=world_position()
 	if office: d.office=office.location
 	else: d.erase("office")
 	light_up()
 	if front: return hide_status()
-	if not test_mode and not game.save_game(): info.text="Gagal menyimpan"; info.show()
+	if not test_mode and not game.save_game(): note("Gagal menyimpan")
+
+# A short line at the top. A longer one gets more time to be read.
+func note(text:String):
+	noted=text
+	note_left=0.0 if text=="" else clampf(2.0+text.length()*.045,3.0,7.0)
+	place_note()
+
+func place_note():
+	info.text=noted
+	var font=info.get_theme_font("font")
+	var wide=font.get_string_size(noted,HORIZONTAL_ALIGNMENT_LEFT,-1,info.get_theme_font_size("font_size")).x+info.get_theme_stylebox("normal").get_minimum_size().x+2
+	info.custom_minimum_size.x=minf(wide,NOTE_WIDE*settings.text)
+	info.size=Vector2(info.custom_minimum_size.x,0)
+	info.reset_size()
+	info.position.x=(get_viewport().get_visible_rect().size.x-info.custom_minimum_size.x)*.5
+	info.modulate.a=clampf(note_left/.5,0,1)
+	info.visible=note_left>0
+
+# Reading time only runs while nothing covers the town.
+func age_notes(dt:float):
+	if overlay.visible or front or scene or away and not test_mode: return
+	if note_left>0:
+		note_left=maxf(0,note_left-dt)
+		info.modulate.a=clampf(note_left/.5,0,1)
+		info.visible=note_left>0
+	if coach_left>0 and coach_box.visible:
+		coach_left=maxf(0,coach_left-dt)
+		coach_box.modulate.a=clampf(coach_left/.5,0,1)
+		coach_box.visible=coach_left>0
 
 func page(title,body):
 	for child in list.get_children():
@@ -1038,8 +1108,13 @@ func coaching() -> bool: return telling and d.coach.on and not front
 
 func refresh_coach():
 	var line=Career.Coach.step(d) if coaching() else ""
-	coach_box.visible=line!=""
-	if line=="": return
+	# The next step brings it back; until then the yellow button says the same.
+	if line!=coach_line:
+		coach_line=line
+		coach_left=COACH_TIME
+	coach_box.visible=line!="" and coach_left>0
+	if not coach_box.visible: return
+	coach_box.modulate.a=clampf(coach_left/.5,0,1)
 	coach_text.text=line
 	coach_box.reset_size()
 	var rows=1 if settings.text==1 else 2
@@ -1097,7 +1172,14 @@ func tell(force=false) -> bool:
 	if d.name=="":
 		introduce()
 		return true
-	if d.case.get("stage","")=="exam" and d.errand.get("kind","")!="exam" and not force and not postponed:
+	if scene: return true
+	# Careers from before the scene keep the page they already read.
+	if staging and not d.story.has("vow") and not d.story.told.has("prolog"):
+		play_scene("",func(answer):
+			d.story.door=scene.saw_door
+			Story.vow(game,answer))
+		return true
+	if d.case.get("stage","")=="exam" and d.errand.get("kind","")!="law" and not force and not postponed:
 		examination()
 		return true
 	if postponed and not force: return false
@@ -1115,6 +1197,31 @@ func tell(force=false) -> bool:
 		update_ui()
 		option("Lanjut",close,true)
 	return true
+
+# The town waits behind the stage. "then" gets the answer before the stage goes.
+func play_scene(taker:String,then:Callable):
+	overlay.hide()
+	scene=preload("res://src/opening.gd").new()
+	scene.test_mode=test_mode
+	add_child(scene)
+	scene.setup(self,taker)
+	$HUD.hide()
+	$Sun.hide()
+	scene.finished.connect(func(answer):
+		then.call(answer)
+		drop_scene()
+		if taker=="": close(),CONNECT_ONE_SHOT)
+
+func drop_scene():
+	if not scene: return
+	sound.engine("")
+	remove_child(scene)
+	scene.queue_free()
+	scene=null
+	camera.make_current()
+	$HUD.show()
+	$Sun.show()
+	update_camera(1.0)
 
 func field_style(field:LineEdit):
 	var box=StyleBoxFlat.new()
@@ -1160,9 +1267,9 @@ func introduce():
 # A choice that breaks the law says so on the button and once more afterwards.
 func risky(title:String,proof:Array,light:bool,fn:Callable,back:Callable):
 	var b=option(title,func():
-		page("Ini melanggar hukum",title.get_slice("  •  ",0)+" meninggalkan jejak: "+", ".join(proof)+".\n"+("Pelanggaran ringan. Kalau terbukti, reputasi turun dan tender pemerintah ditutup 3 hari." if light else "Pelanggaran berat. Kalau terbukti, reputasi turun dan tender pemerintah ditutup 7 hari. Dua putusan berat mengakhiri karier."))
-		facts([["audit","%d dari 2"%d.cases,"Putusan berat"],["integritas",str(d.integrity),"Integritas",d.integrity]])
-		if d.cases>0 and not light: label(list,"Satu putusan lagi dan usahamu dibekukan.",16,Color("a33226"))
+		page("Ini melanggar hukum",title.get_slice("  •  ",0)+" meninggalkan jejak: "+proof[0]+".\n"+suspicion())
+		dark_facts()
+		if d.cases>0 and not light: label(list,"Satu putusan bersalah lagi dan usahamu dibekukan.",16,Color("a33226"))
 		option("Batal",back,true)
 		option("Tetap lakukan",fn,false,"audit"),false,"audit")
 	label(list,"Melanggar hukum  •  "+("ringan" if light else "berat"),13,Color("a33226"))
@@ -1188,18 +1295,69 @@ func speech(title:String,text:String):
 	row.add_child(bubble)
 	bubble.add_child(words)
 
+func dark_facts(): facts([["uang","Rp"+Career.Portal.short(d.bureau.total),"Total korupsi"],["audit","%d%%"%Career.Bureau.risk(game),"Risiko inspeksi",Career.Bureau.risk(game)],["integritas","%d dari 2"%d.cases,"Putusan bersalah"]])
+
+# Everybody who can still make it go away, one line each.
+func visit_options(back:Callable):
+	for id in Career.Bureau.reachable(game):
+		var person=Career.People.PEOPLE[id]
+		if Career.Bureau.tried(game,id): label(list,"%s sudah menolak uangmu."%person.name,15,Color("a33226"))
+		else: option("Datangi %s, %s  •  mulai Rp%s"%[person.name,person.job.get_slice(",",0).get_slice(" ",0).to_lower(),Career.Portal.short(Career.Bureau.price(game,id))],visit_page.bind(id,back),false,"staf")
+
+# What an envelope for one of them costs, and what is known about them.
+func visit_page(id:String,back:Callable):
+	var B=Career.Bureau
+	var person=Career.People.PEOPLE[id]
+	var again=visit_page.bind(id,back)
+	var known=d.bureau.known.has(id)
+	speech(person.name+"  /  "+person.job,"Ia "+B.nature(id) if known else "Wataknya belum kamu tahu. Yang jujur akan menolak, dan itu memperburuk keadaan.")
+	facts([["uang","Rp"+Career.Portal.short(maxi(d.cash,Career.Insider.spare(game))),"Uang yang bisa dibawa"],["audit","%d%%"%B.odds(game,id) if known else "?","Peluang diterima"],["integritas",str(d.integrity),"Integritas",d.integrity]])
+	if not known: option("Cari tahu wataknya  •  %s  •  1 jam"%Career.money(B.study_cost(game)),func(): result(B.study(game,id),again),true,"suara")
+	if not known or not B.honest(id):
+		for level in 2:
+			var fee=B.price(game,id,level==1)
+			option("%s  •  %s  •  peluang %s"%["Bawa uang ke rumahnya" if level==0 else "Bawa dua kali lipat",Career.money(fee),"%d%%"%B.odds(game,id,level==1) if known else "?"],carry.bind({"kind":"law","who":id,"label":person.name,"level":level,"amount":fee,"until":d.day+3},again),false,"uang")
+	label(list,"Uang dibawa tunai ke rumahnya. Kalau diterima, semua perbuatan lama ditutup. Kalau ditolak, uangmu utuh, tetapi keadaan memburuk.",14).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	option("Kembali",back)
+
+# Total and risk on one page, and what can still be done about them.
+func risk_page():
+	if not d.case.is_empty(): return case_status()
+	var B=Career.Bureau
+	var warm=B.risk(game)
+	var open=B.open(game)
+	var words="Yang belum ditutup baru Rp%s. Di bawah Rp1 miliar tidak ada yang memeriksa."%Career.Portal.short(open)
+	if not B.safe(game):
+		var speed=B.drift(game)
+		words="Yang bisa diperkarakan Rp%s. "%Career.Portal.short(open)+("Risiko naik sekitar %s%% per hari. Berhenti main kotor %d hari, dan ia mulai turun."%[("%.1f"%speed).replace(".",","),B.QUIET] if speed>0 else "Kamu sedang tenang, jadi risiko turun 1% per hari.")
+		if Career.Election.protected(game): words+=" Wali kotamu menahan berkasnya."
+		if d.bureau.total>=B.GIANT: words+="\nDi atas Rp100 miliar, inspektur biasa tidak cukup. Hanya ketuanya yang bisa menghentikan."
+	page("Korupsi dan inspeksi",words)
+	dark_facts()
+	explain("jejak")
+	if warm>=B.NEAR: visit_options(risk_page)
+	elif not B.safe(game): label(list,"Di 50% kamu akan tahu siapa inspekturnya, dan bisa mendatanginya.",15).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	option("Riwayat perbuatan  •  %d"%Career.Insider.open_items(game).size(),deeds,false,"buku")
+	option("Kembali",close,true)
+
+func deeds():
+	var items=Career.Insider.open_items(game)
+	page("Riwayat perbuatan","Yang masih diingat orang dalam 120 hari terakhir." if not items.is_empty() else "Tidak ada yang tercatat.")
+	for item in items.slice(-8): label(list,"Hari %d  •  %s"%[item.day,item.act],15).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	option("Kembali",risk_page,true)
+
+# An inspection: pay, face it, or confess.
 func examination():
-	var proof={}
-	for item in d.case.items:
-		for entry in item.proof: proof[entry]=true
 	postponed=true
-	page("Penggeledahan" if d.case.get("raid",false) else "Pemeriksaan",("Petugas membawa kardus berisi berkas dari kantormu.\n" if d.case.get("raid",false) else "")+"Komisi Integritas memeriksa dugaan pemberian di luar kontrak.\nBukti sementara: %s.\n\nPelanggaran dinyatakan terbukti jika ada dua bukti independen untuk kejadian yang sama. Putusan berat %d/2.%s"%[", ".join(proof.keys()) if not proof.is_empty() else "belum ada",d.cases,"" if d.case.items.any(func(item): return not item.get("light",false)) or d.case.items.is_empty() else " Kasus ini ringan dan tidak menambahnya."])
+	var B=Career.Bureau
+	page("Inspeksi","Komisi Integritas membuka pembukuanmu. Yang diperkarakan Rp%s.\nTanpa jawaban sampai hari %d, berkasmu otomatis diserahkan ke jaksa."%[Career.Portal.short(B.open(game)),d.case.due])
+	dark_facts()
 	explain("diperiksa")
-	option("Serahkan dokumen  •  1 jam  •  integritas +5",respond_case.bind(0),true)
-	option("Bantah tuduhan  •  1 jam  •  integritas −10",respond_case.bind(1))
-	option("Akui pelanggaran  •  sanksi lebih ringan",respond_case.bind(2))
-	option("Suap petugas supaya diloloskan  •  mulai "+Career.money(game.hush(0)),bribe_examiner,false,"uang")
+	visit_options(examination)
+	option("Serahkan dokumen  •  ke jaksa, bersalah −10%",respond_case.bind(0),true)
+	option("Akui  •  denda Rp%s, selesai hari ini"%Career.Portal.short(int(B.open(game)*B.FINE*.6)),respond_case.bind(2))
 	if Career.Insider.can_talk(game): option("Buka semua nama  •  jadi saksi pelapor",respond_case.bind(4),false,"suara")
+	option("Nanti saja",close,false,"kembali")
 
 func respond_case(choice:int):
 	postponed=false
@@ -1208,8 +1366,19 @@ func respond_case(choice:int):
 		else: case_status())
 
 func case_status():
-	if d.case.get("stage","")=="exam": return examination()
-	page("Status pemeriksaan",("Putusan keluar hari %d. Tender pemerintah ditutup sementara."%d.case.due) if not d.case.is_empty() else (game.message if d.day<d.ban else "Tidak ada pemeriksaan yang berjalan."))
+	if d.case.is_empty():
+		page("Perkara",game.message if d.day<d.ban else "Tidak ada perkara yang berjalan.")
+		option("Kembali",close,true)
+		return
+	if d.case.stage=="exam": return examination()
+	var B=Career.Bureau
+	var prosecutor=d.case.stage=="jaksa"
+	page(B.NAMES[d.case.stage],"%s Kontrak yang berjalan tetap jalan, tetapi tender pemerintah ditutup.\nKalau dinyatakan bersalah: denda sekitar Rp%s, reputasi −35, dan tender pemerintah ditutup %d hari."%["Jaksa memutuskan hari %d. Kalau tidak dihentikan, perkaramu masuk sidang."%d.case.due if prosecutor else "Putusan hakim keluar hari %d."%d.case.due,Career.Portal.short(int(B.open(game)*B.FINE)),B.BAN])
+	facts([["uang","Rp"+Career.Portal.short(B.open(game)),"Diperkarakan"],["audit","%d%%"%B.guilt(game),"Peluang bersalah",B.guilt(game)],["integritas","%d dari 2"%d.cases,"Putusan bersalah"]])
+	if Story.answered(d)>=0: label(list,"Ibu   "+Story.recall(d,3),16).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	visit_options(case_status)
+	if d.case.get("lawyer",false): label(list,"Pengacaramu sedang bekerja.",15,Color("1c7d47"))
+	else: option("Sewa pengacara  •  %s  •  peluang bersalah −%d%%"%[Career.money(B.lawyer_cost(game)),B.LAWYER],func(): result(B.lawyer(game),case_status),false,"buku")
 	option("Kembali",close,true)
 
 func news() -> bool:
@@ -1285,34 +1454,11 @@ func candidate(id:String):
 	risky("Dana tunai tanpa catatan  •  "+Career.money(Vote.envelope(game)),["Mutasi kas","Catatan tim sukses"],false,carry.bind({"kind":"fund","who":"wali","label":Career.Election.name_of(id),"id":id,"amount":Vote.envelope(game),"until":mini(d.day+3,d.election.vote-1)},back),back)
 	option("Kembali",election,true)
 
-# Traces that still can be found, and what may be done about them.
-func traces():
-	var items=Career.Insider.open_items(game)
-	var warm=Career.Insider.heat(game)
-	page("Jejak",("Komisi Integritas sedang mengumpulkan bukti. Dua bukti untuk satu kejadian cukup untuk putusan." if d.audit>0 else Career.Insider.STAGES[Career.Insider.stage(game)]+". "+Career.Insider.NOTES[Career.Insider.stage(game)]))
-	facts([["audit","%d dari 100"%warm,"Kecurigaan",warm],["buku",str(Career.Insider.proofs(items)),"Bukti tersisa"],["staf",str(d.inside.ring.size()),"Orang dalam"]])
-	explain("jejak")
-	for item in items.slice(0,4): choice("audit",item.act,", ".join(item.proof) if item.proof.size()<2 else "%d bukti"%item.proof.size(),trace_page.bind(item))
-	if items.size()>4: label(list,"dan %d kejadian lain"%(items.size()-4),14)
-	option("Kembali",business,true)
-
-func trace_page(item:Dictionary):
-	page("Hari %d"%item.day,item.act+"\nBukti: "+", ".join(item.proof))
-	var witness=item.proof.any(func(proof): return Career.Insider.witness(proof))
-	var paperwork=item.proof.any(func(proof): return not Career.Insider.witness(proof))
-	var after=func(): page("Jejak",game.message); option("Lanjut",traces,true)
-	if paperwork: option("Rapikan pembukuan  •  %s  •  1 jam  •  peluang %d%%"%[Career.Portal.short(Career.Insider.cover_cost(game,0)),Career.Insider.COVER_ODDS[0]],func(): result(Career.Insider.cover(game,item,0),after),false,"buku")
-	if witness:
-		option("Bujuk saksi  •  %s  •  1 jam  •  peluang %d%%"%[Career.Portal.short(Career.Insider.cover_cost(game,1)),Career.Insider.COVER_ODDS[1]],func(): result(Career.Insider.cover(game,item,1),after),false,"uang")
-		option("Tekan saksi  •  1 jam  •  peluang %d%%"%Career.Insider.COVER_ODDS[2],func(): result(Career.Insider.cover(game,item,2),after),false,"tolak")
-	label(list,"Kalau kamu sedang disadap, gagal merapikan bisa menambah nota palsu. Gagal menekan saksi langsung membuka penyelidikan.",14,Color("a33226")).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	option("Kembali",traces,true)
-
 # The back door of one tender.
 func back_door(gov:bool,kind:String,share:float):
 	var job=game.published(gov,share,kind)
 	var id=Career.Insider.helper(game,kind) if gov else ""
-	page("Jalan belakang",job.title+("\nOrang dalammu di kantor ini: "+Career.Insider.name_of(id)+"." if id!="" else "")+"\nPilih satu cara. Setiap bantuan meninggalkan jejak dan akan ditagih.")
+	page("Jalan belakang",job.title+("\nOrang dalammu di kantor ini: "+Career.Insider.name_of(id)+"." if id!="" else "")+"\nPilih satu cara. Setiap bantuan akan ditagih.")
 	explain("belakang")
 	for mode in ["leak","steer","markup","turn"]:
 		var info=Career.Insider.MODES[mode]
@@ -1385,7 +1531,7 @@ func insider_options(id:String):
 	var back=person_page.bind(id)
 	var after=func(): page(Career.People.PEOPLE[id].name,game.message); option("Lanjut",back,true)
 	if d.inside.ring.has(id):
-		label(list,"Orang dalammu  •  utang budi %s%s"%[Career.money(d.inside.ring[id].owed),"  •  keponakannya di kantormu" if d.inside.ring[id].nephew else ""],15,Color("a33226"))
+		label(list,"Orang dalammu  •  utang budi %s%s"%[Career.money(d.inside.ring[id].owed),"  •  keponakannya kamu gaji" if d.inside.ring[id].nephew else ""],15,Color("a33226"))
 		label(list,Career.Insider.nature(id).about+("" if Career.Insider.unwilling(game,id)=="" else " "+Career.Insider.unwilling(game,id)),14).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		option("Akhiri kerja sama  •  "+Career.money(Career.Insider.price_of_leaving(game)),carry.bind({"kind":"leave","who":id,"label":Career.People.PEOPLE[id].name,"amount":Career.Insider.price_of_leaving(game),"until":d.day+3},back),false,"tolak")
 		return
@@ -1395,27 +1541,75 @@ func insider_options(id:String):
 	if game.relation(id)>=60: risky("Ajak kerja sama dari dalam  •  1 jam",["Laporan "+Career.People.PEOPLE[id].name],false,func(): result(Career.Insider.recruit(game,id),after),back)
 
 # ---- Bribes are carried to somebody's home.
-# Officials live where their walk to work begins; the others get a house of
-# their own that can be reached on foot.
+# Officials live where their walk to work begins; the others get a residence
+# near the part of town they belong to. Nobody lives in a shop.
+var residences=[]
 func find_doors():
+	doors={}
+	var used=[]
 	for p in schedule.roster:
+		var at=p.route.sample_baked(0)*Vector3(1,0,1)
 		for id in Career.Insider.OFFICERS.keys()+["dimas"]:
-			if Career.People.PEOPLE[id].name==p.person[0]: doors[id]=p.route.sample_baked(0)*Vector3(1,0,1)
+			if Career.People.PEOPLE[id].name!=p.person[0]: continue
+			doors[id]=at
+			for site in city.kampung.sites:
+				if Vector2(site.x-at.x,site.front+1-at.z).length()<.6 and not owned(site): used.append([id,site])
 	# Nobody shares a house with an employee or lives in front of a shop.
-	var taken=schedule.roster.map(func(p): return p.route.sample_baked(0))+Array(SPOTS)
+	var taken=schedule.roster.map(func(p): return p.route.sample_baked(0))+Array(SPOTS)+homestead.DOORS.values()
 	taken=taken.map(func(at): return Vector2(at.x,at.z))
-	# Nobody moves into a house the player already holds.
-	for lot in d.lots.values(): taken.append(Vector2(lot.x,lot.z))
 	for id in Errand.LODGERS:
 		var wish=Errand.LODGERS[id].near
-		var homes=city.kampung.homes.filter(func(at): return City.LIMIT.grow(-2).has_point(at) and not taken.any(func(other): return other.distance_to(at)<8))
-		homes.sort_custom(func(a,b): return a.distance_squared_to(wish)<b.distance_squared_to(wish))
-		for at in homes:
-			var cell=Vector2i((at*2).round())
+		var best=null
+		var least=INF
+		for site in city.kampung.sites:
+			var cell=Vector2i(roundi(site.x*2),roundi((site.front+.9)*2))
+			var at=Vector2(site.x,site.front+.9)
+			if site.w<5.5 or site.d<4.5 or owned(site) or not City.LIMIT.grow(-2).has_point(at): continue
+			# A real house has a garden, and rather no shop next door.
+			var cost=at.distance_to(wish)+(10.0 if site.w<7.5 and id in Errand.GRAND else 0.0)+maxf(0,7.0-site.d)*7
+			for other in city.kampung.sites:
+				if other.shops and other!=site and absf(other.front-site.front)<1 and absf(other.x-site.x)<(other.w+site.w)*.5+1: cost+=8
+			# No pole or tree right in front of the gate.
+			if city.trunks.any(func(trunk): return absf(trunk.x-site.x)<1.3 and absf(trunk.y-at.y)<2.2): cost+=12
+			if cost>=least or taken.any(func(other): return other.distance_to(at)<9): continue
 			if schedule.grid.is_point_solid(cell) or schedule.grid.get_point_path(Vector2i(0,1),cell).size()<2: continue
-			taken.append(at)
-			doors[id]=Vector3(cell.x*.5,0,cell.y*.5)
-			break
+			best=site
+			least=cost
+		if best==null: continue
+		taken.append(Vector2(best.x,best.front+.9))
+		doors[id]=Vector3(roundi(best.x*2)*.5,0,roundi((best.front+.9)*2)*.5)
+		used.append([id,best])
+	for pair in used:
+		var site=pair[1]
+		var name_of={"wali":"Rumah Dinas Wali Kota","petugas":"Rumah Dinas"}.get(pair[0],"")
+		var person=Career.People.PEOPLE.get(pair[0],{})
+		veil.add(city.kampung.settle(site,name_of if name_of!="" else "Kel. "+person.name,pair[0] in Errand.GRAND,person.get("group",2)==2))
+		residences.append(site)
+		# The gang between two houses is part of the garden now.
+		if not site.has("body"):
+			site.body=obstacle(Vector3(site.x,2,site.front-site.d*.5),Vector3(site.w,4,site.d))
+			var rect=Rect2i(Vector2i(roundi((site.x-site.w*.5)*2),roundi((site.front-site.d)*2)),Vector2i(roundi(site.w*2),roundi(site.d*2))).intersection(schedule.grid.region)
+			site.cells=[]
+			for x in range(rect.position.x,rect.end.x):
+				for y in range(rect.position.y,rect.end.y):
+					if not schedule.grid.is_point_solid(Vector2i(x,y)): site.cells.append(Vector2i(x,y))
+			for cell in site.cells: schedule.grid.set_point_solid(cell)
+
+func owned(site:Dictionary) -> bool: return site.lots.any(func(lot): return d.lots.has(lot.id))
+
+# Another career may hold a building where a residence stands.
+func make_room():
+	if not residences.any(owned): return
+	for site in residences:
+		veil.walls=veil.walls.filter(func(wall): return wall.node!=site.villa)
+		city.kampung.unsettle(site)
+		if site.has("body"):
+			site.body.free()
+			site.erase("body")
+			for cell in site.cells: schedule.grid.set_point_solid(cell,false)
+	residences=[]
+	find_doors()
+	find_market()
 
 # Every ordinary building with a door on the street where nobody of the story
 # lives and no stop is in front of it.
@@ -1493,16 +1687,46 @@ func doorstep():
 		step_aside()
 		return
 	answer_door()
-	var person=Career.People.PEOPLE.get(e.who,{})
-	speech(host_name(e)+("  /  "+person.job if not person.is_empty() else ""),Errand.GREETINGS.get(e.who,"“Masuk dulu. Jangan berdiri di luar.”"))
-	var odds=Errand.risk(game,parked_here())
-	facts([["uang",Career.money(e.amount),"Di dalam amplop"],["audit","%d%%"%odds,"Risiko terlihat",odds]])
+	page(Errand.home_name(e),"%s membuka pagar. Urusan seperti ini dibicarakan di dalam."%host_name(e))
+	facts([["uang",Career.money(e.amount),"Di dalam amplop"],["audit","%d%%"%Errand.risk(game,parked_here()),"Risiko terlihat",Errand.risk(game,parked_here())]])
 	label(list,Errand.reasons(game,parked_here()),14).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	option("Serahkan amplopnya",hand_over,true,"uang")
+	option("Masuk ke rumah",enter_office.bind(Errand.STOP),true,"pintu")
 	if d.hour<Errand.NIGHT: option("Tunggu sampai 19.00  •  lebih sepi",wait_here.bind(Errand.NIGHT*60),false,"hari")
 	option("Kembali nanti",close)
 	option("Urungkan  •  uangnya kembali",cancel_errand,false,"tolak")
 	step_aside()
+
+# In the living room, face to face.
+func give():
+	var who=host_name(guest)
+	var person=Career.People.PEOPLE.get(guest.who,{})
+	var heading=who+("  /  "+person.job if not person.is_empty() else "")
+	if not Errand.active(game):
+		speech(heading,"“Sudah, ya. Pulangnya jangan lewat depan pos ronda.”")
+		option("Pamit",exit_office,true,"pintu")
+		option("Tutup",close)
+		look_past()
+		return
+	speech(heading,Errand.GREETINGS.get(guest.who,"“Duduk dulu. Di sini tidak ada yang mendengar.”"))
+	facts([["uang",Career.money(d.errand.amount),"Di dalam amplop"],["audit","%d%%"%Errand.risk(game,parked_here()),"Risiko terlihat",Errand.risk(game,parked_here())]])
+	option("Serahkan amplopnya",hand_over,true,"uang")
+	option("Nanti dulu",close)
+	option("Urungkan  •  uangnya kembali",cancel_errand,false,"tolak")
+	look_past()
+
+# The page covers the right side, so the room moves to the left.
+func look_past():
+	step_aside()
+	if office is Residence: camera.position.x=Office.ORIGIN.x+3.6
+
+# Out through the gate first; whatever the envelope was for comes after that.
+func leave_home(next:Callable):
+	if office and office.location==Errand.STOP:
+		var before=telling
+		telling=false
+		exit_office()
+		telling=before
+	next.call()
 
 func wait_here(until:int):
 	wait_until(until)
@@ -1513,6 +1737,7 @@ func wait_here(until:int):
 func hand_over():
 	var label_of=d.errand.label
 	var door=spot(Errand.STOP)
+	var taker=preload("res://src/portrait.gd").model_of(host_name(d.errand))
 	var outcome=Errand.hand_over(game,parked_here())
 	if outcome.error!="":
 		page("Belum bisa",outcome.error)
@@ -1520,14 +1745,23 @@ func hand_over():
 		return
 	postponed=false
 	if d.end!="": return ending()
-	page({"paid":"Amplop berpindah tangan","returned":"Amplop dikembalikan","reported":"Suap dilaporkan"}[outcome.end],game.message)
-	if outcome.seen or outcome.end=="paid": label(list,"Tirai rumah sebelah bergerak. Ada bukti baru: keterangan tetangga." if outcome.seen else "Jalanan sepi. Tidak ada yang melihatmu di rumah %s."%label_of,15,Color("a33226") if outcome.seen else Color("1c7d47")).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	option("Lanjut",{"offer":project,"grease":after_incident}.get(outcome.kind,close),true)
-	step_aside()
+	if office is Residence and outcome.end=="paid": office.lay_down()
+	var first=outcome.end=="paid" and Story.answered(d)>=0 and not d.story.has("echo")
+	if first: d.story.echo=d.day
+	if first and staging and d.story.get("door",false): return play_scene(taker if taker!="" else "res://assets/staff/Character_32.glb",func(_answer): handed.call_deferred(outcome,label_of,door,true))
+	handed(outcome,label_of,door,first)
+
+func handed(outcome:Dictionary,label_of:String,door:Vector3,first:bool):
+	page({"paid":"Amplop berpindah tangan","returned":"Amplop dikembalikan"}[outcome.end],game.message)
+	if outcome.seen or outcome.end=="paid": label(list,"Tirai rumah sebelah bergerak. Kunjunganmu akan diingat." if outcome.seen else "Jalanan sepi. Tidak ada yang melihatmu masuk ke rumah %s."%label_of,15,Color("a33226") if outcome.seen else Color("1c7d47")).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	if first: label(list,Story.recall(d,2),16).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	option("Pamit" if office else "Lanjut",leave_home.bind({"offer":project,"grease":after_incident,"law":case_status if not d.case.is_empty() else risk_page}.get(outcome.kind,close)),true)
+	look_past()
 	if outcome.seen:
 		# Whoever moved the curtain now stands in the street.
-		var side=4.2 if door.x<player.position.x+2 else -4.2
-		host.watch(door+Vector3(-side,.1,.9),door)
+		var side=4.2 if office or door.x<player.position.x+2 else -4.2
+		if office: guest.seen=door+Vector3(-side,.1,.9)
+		else: host.watch(door+Vector3(-side,.1,.9),door)
 		sound.play("awas",-6)
 
 func ask_tip(id:String):
@@ -1569,27 +1803,31 @@ func world_position() -> Vector3:
 # The company office is not a stop on the map: it moves when the player moves.
 func spot(k:int) -> Vector3:
 	if k==Store.HOUSE: return SPOTS[1]
-	if k==Errand.STOP: return doors.get(d.errand.get("who",""),SPOTS[1])
+	if k==Errand.STOP: return doors.get(d.errand.get("who",guest.get("who","")),SPOTS[1])
 	if k!=Store.OWN: return SPOTS[k]
 	var door=homestead.DOORS[maxi(1,game.office_level())]
 	return Vector3(door.x,0,door.z+.1)
 
 func title_of(k:int) -> String:
 	if k==Store.HOUSE: return Career.HOMES[game.home_level()].name
-	if k==Errand.STOP: return Errand.home_name(d.errand)
+	if k==Errand.STOP: return Errand.home_name(d.errand if Errand.active(game) else guest)
 	return TITLES[k] if k!=Store.OWN else "Kantor "+(d.name if d.name!="" else "Arka")
 
 func enterable(k:int) -> bool:
-	return k==0 or k==Store.HOUSE or Office.STAFF.has(k) or Store.CLERKS.has(k) or Store.TINT.has(k) or (k==Store.OWN and game.office_level()>0)
+	return (k==Errand.STOP and Errand.active(game)) or k==0 or k==Store.HOUSE or Office.STAFF.has(k) or Store.CLERKS.has(k) or Store.TINT.has(k) or (k==Store.OWN and game.office_level()>0)
 
+# Whose living room the player stands in, also after the envelope is gone.
+var guest={}
 func enter_office(k:int):
 	if office or not enterable(k) or d.end!="": return
 	if drive.active: drive.drop()
 	sound.play("pintu")
-	office=preload("res://src/canteen.gd").new() if k==0 else (Office.new() if Office.STAFF.has(k) else Store.new())
+	if k==Errand.STOP: guest=d.errand.duplicate()
+	office=Residence.new() if k==Errand.STOP else preload("res://src/canteen.gd").new() if k==0 else (Office.new() if Office.STAFF.has(k) else Store.new())
 	office.position=Office.ORIGIN
 	add_child(office)
-	if k==Store.HOUSE: office.furnish(k,title_of(k),game.home_level(),[d.wins])
+	if k==Errand.STOP: office.receive(host_name(guest),title_of(k),guest.who in Errand.GRAND,Career.People.PEOPLE.get(guest.who,{}).get("honest",40))
+	elif k==Store.HOUSE: office.furnish(k,title_of(k),game.home_level(),[d.wins])
 	elif office is Store: office.furnish(k,title_of(k),game.office_level(),d.crew.map(func(member): return [member.id,Career.CREW[member.id].name,Career.ROLES[Career.CREW[member.id].role]]))
 	else: office.arrange(k)
 	sync_clock()
@@ -1612,6 +1850,8 @@ func exit_office():
 	remove_child(office)
 	office.queue_free()
 	office=null
+	if guest.has("seen"): host.watch(guest.seen,player.position)
+	guest={}
 	street.process_mode=Node.PROCESS_MODE_INHERIT
 	last_address=Vector2.INF
 	refresh_exterior_hud()
@@ -1768,6 +2008,7 @@ func workplace():
 
 func converse(index:int):
 	var k=office.location
+	if k==Errand.STOP: return give()
 	if office is Store: return attend(k,index)
 	if k==0:
 		var diner=office.diners[index-3].profile
@@ -1812,8 +2053,8 @@ func converse(index:int):
 		elif k==2: option("Pesanan cetak",open_service.bind(2),true)
 		else: option("Bursa tender",tenders,true)
 	elif k==5:
-		page(heading,"Integritas %d/100  •  Putusan berat %d/2\nTolak permintaan ilegal atau laporkan sebelum menentukan sikap. Dua putusan berat mengakhiri karier."%[d.integrity,d.cases])
-		if not d.case.is_empty(): option("Status pemeriksaan",case_status,true)
+		page(heading,"Integritas %d/100  •  Putusan bersalah %d/2\nTolak permintaan ilegal atau laporkan sebelum menentukan sikap. Dua putusan bersalah mengakhiri karier."%[d.integrity,d.cases])
+		if not d.case.is_empty(): option("Status perkara",case_status,true)
 		if game.seek("offer"): option("Tinjau permintaan",project,true)
 		else: option("Periksa transaksi",bank,true)
 	elif k==9:
@@ -1834,7 +2075,7 @@ func converse(index:int):
 
 func visit(k):
 	open_service(k)
-	if enterable(k) and d.end=="" and not office:
+	if k!=Errand.STOP and enterable(k) and d.end=="" and not office:
 		var enter=option("Masuk  •  "+title_of(k),enter_office.bind(k),true)
 		list.move_child(enter,1)
 
@@ -1842,8 +2083,8 @@ func open_service(k):
 	if d.end!="": return ending()
 	if k==Errand.STOP: return doorstep()
 	if k==5:
-		page("Komisi Integritas","Integritas %d/100  •  Putusan berat %d/2\nLaporkan permintaan pemberian saat penawaran masih aktif. Pemeriksaan laporan memerlukan satu jam."%[d.integrity,d.cases])
-		if not d.case.is_empty(): option("Status pemeriksaan",case_status,true)
+		page("Komisi Integritas","Integritas %d/100  •  Putusan bersalah %d/2\nLaporkan permintaan pemberian saat penawaran masih aktif. Pemeriksaan laporan memerlukan satu jam."%[d.integrity,d.cases])
+		if not d.case.is_empty(): option("Status perkara",case_status,true)
 		if game.seek("offer"): option("Laporkan permintaan • 1 jam",decide.bind(1),true)
 		elif not d.project.is_empty(): option("Lihat status proyek",tenders)
 		else: option("Lihat riwayat transaksi",bank)
@@ -1932,7 +2173,7 @@ func mount():
 func phone():
 	page("Ponsel  /  Beranda","")
 	facts([["reputasi",str(d.rep),"Reputasi",d.rep],["integritas",str(d.integrity),"Integritas",d.integrity],["stres",str(d.stress),"Stres",d.stress]])
-	if d.cases>0: label(list,"Catatan hukum: %d dari 2 putusan berat. Satu lagi mengakhiri karier."%d.cases,14,Color("a33226")).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	if d.cases>0: label(list,"Catatan hukum: %d dari 2 putusan bersalah. Satu lagi mengakhiri karier."%d.cases,14,Color("a33226")).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	messages()
 	var grid=GridContainer.new()
 	grid.columns=3
@@ -2366,8 +2607,8 @@ func business():
 		option("Daftar usaha",func(): result(game.establish(int(cap.value)),business),true)
 		return
 	var hurdle=game.hurdle()
-	page("CompanyOS  /  Usaha saya",Career.TIERS[d.tier].name+"  •  Kontrak hingga "+Career.money(Career.TIERS[d.tier].cap)+("\nMenuju "+Career.TIERS[d.tier+1].name+": "+(hurdle if hurdle!="" else "syarat terpenuhi") if d.tier<2 else ""))
-	facts([["usaha","Rp"+Career.Portal.short(d.fund) if absi(d.fund)>=1000000 else Career.money(d.fund),"Kas usaha" if d.debt==0 else "Utang Rp"+Career.Portal.short(d.debt)],["tender","%d dari %d"%[game.active().size(),game.slots()],"Proyek aktif"],["lunas",str(d.wins),"Proyek lunas"],["reputasi",str(d.rep),"Reputasi",d.rep],["integritas",str(d.integrity),"Integritas",d.integrity],["audit","%d dari 2"%d.cases,"Putusan berat"]])
+	page("CompanyOS  /  Usaha saya",Career.TIERS[d.tier].name+"  •  Kontrak hingga "+Career.money(Career.TIERS[d.tier].cap)+("\nMenuju "+Career.TIERS[d.tier+1].name+": "+(hurdle if hurdle!="" else "syarat terpenuhi") if d.tier<Career.TIERS.size()-1 else ""))
+	facts([["usaha","Rp"+Career.Portal.short(d.fund) if absi(d.fund)>=1000000 else Career.money(d.fund),"Kas usaha" if d.debt==0 else "Utang Rp"+Career.Portal.short(d.debt)],["tender","%d dari %d"%[game.active().size(),game.slots()],"Proyek aktif"],["lunas",str(d.wins),"Proyek lunas"],["reputasi",str(d.rep),"Reputasi",d.rep],["integritas",str(d.integrity),"Integritas",d.integrity],["audit","%d dari 2"%d.cases,"Putusan bersalah"]])
 	if game.can_stop(): option("Berhenti di sini  •  akhir cerita",stop_prompt)
 	if hurdle=="": option("Naik ke "+Career.TIERS[d.tier+1].name+"  •  1 jam",func(): result(game.promote(),business),true)
 	var box=grid(3)
@@ -2376,7 +2617,7 @@ func business():
 	items.append(["toko","Toko  •  %d"%Career.Retail.count(game),retail])
 	items.append(["rumah","Properti  •  %d"%Lots.count(game),estates])
 	explain("usaha")
-	if d.inside.ring.size()>0 or not Career.Insider.open_items(game).is_empty(): items.append(["audit","Jejak  •  %d"%Career.Insider.open_items(game).size(),traces])
+	if d.bureau.total>0 or not Career.Insider.open_items(game).is_empty(): items.append(["audit","Risiko  •  %d%%"%Career.Bureau.risk(game),risk_page])
 	items.append(["jamtangan","Jam tangan  •  80 rb",purchase] if not d.gift else ["rumah","Rumah",home])
 	for item in items: tile(box,item[0],item[1],item[2],Career.OFFICES[game.office_level()].name if item[0]=="kantor" else "")
 
@@ -2437,7 +2678,7 @@ func purchase():
 func bank():
 	page("BankKu  /  Bank Arunika","")
 	var wealth=game.wealth()
-	facts([["uang",Career.money(d.cash),"Uang pribadi"],["usaha",Career.money(d.fund),"Kas usaha"],["kekayaan",Career.money(wealth),"Kekayaan dari Rp1 miliar",clampi(int(wealth/10000000.0),0,100)]])
+	facts([["uang",Career.money(d.cash),"Uang pribadi"],["usaha",Career.money(d.fund),"Kas usaha"],["kekayaan",Career.money(wealth),"Kekayaan dari Rp1 triliun" if d.crowned else "Kekayaan dari Rp1 miliar",clampi(int(wealth/(1e10 if d.crowned else 1e7)),0,100)]])
 	if d.business: explain("bank")
 	if d.business and d.end=="":
 		var cap=amount(d.cash if d.cash>0 else game.spare(),maxi(maxi(0,d.cash),game.spare()))
@@ -2680,7 +2921,7 @@ func project():
 		"offer":
 			var message=Career.Contact.request(game,q)
 			var decides=Career.Contact.behind(game,q)
-			(speech if message[0]!="" else page).call(message[1],message[2]+"\nPemberian ilegal meninggalkan jejak dan tidak menjamin kemenangan. "+suspicion())
+			(speech if message[0]!="" else page).call(message[1],message[2]+"\n"+suspicion())
 			for i in range(2 if decides.is_empty() else 4):
 				option(["Tolak dan lanjut","Laporkan  •  1 jam","Beri uang  •  pilih jumlah","Beri jam tangan"][i],bribe if i==2 else decide.bind(i),i==0)
 			option("Mundur",abandon)
@@ -2767,17 +3008,18 @@ func cancel_prompt():
 
 func decide(n,level=0): result(game.decide(n,level),project)
 
-# Said before every bribe, so an examination never comes out of nowhere.
+# Said before every bribe, so an inspection never comes out of nowhere.
 func suspicion() -> String:
-	var heat=Career.Insider.heat(game)
-	return "Kecurigaan %d dari 100. %s"%[heat,"Tiap suap menaikkannya. Mulai 30 kamu diawasi, dan sejak itu bisa diperiksa." if heat<30 else ("Kamu sudah diawasi. Suap berikutnya bisa membuka pemeriksaan." if heat<60 else "Ini sangat berbahaya. Urus jejakmu dulu lewat Usaha, Jejak.")]
+	var warm=Career.Bureau.risk(game)
+	if Career.Bureau.safe(game): return "Yang belum ditutup masih di bawah Rp1 miliar, jadi tidak ada yang memeriksa."
+	return "Risiko inspeksi %d%%. %s"%[warm,"Tiap suap menaikkannya." if warm<50 else ("Inspekturnya sudah memegang namamu. Temui ia dulu lewat Usaha, Risiko." if warm<90 else "Sedikit lagi Komisi datang. Temui inspekturnya sekarang.")]
 
 # Whose door to knock on: the purchasing desk or the head of the office.
 func bribe():
 	var q=d.project
 	var ids=Career.Contact.behind(game,q)
 	if ids.size()==1: return bribe_to(ids[0])
-	page("Siapa yang kamu dekati?",Career.Contact.agency(game,q)+"\nKepala dinas lebih mahal dan lebih berpengaruh, tetapi lebih banyak mata yang melihat.")
+	page("Siapa yang kamu dekati?",Career.Contact.agency(game,q)+"\nKepala dinas lebih mahal, tetapi lebih berpengaruh.")
 	for id in ids:
 		var no=Career.Contact.refusal(game,id)
 		choice("staf",Career.Contact.title(id).replace("  /  ",", "),"mulai Rp%s%s"%[Career.Portal.short(game.favour(0,id)),"  •  bisa menolak %d%%"%no if no>0 else ""],bribe_to.bind(id))
@@ -2787,15 +3029,9 @@ func bribe():
 func bribe_to(id:String):
 	var person=Career.People.PEOPLE[id]
 	var no=Career.Contact.refusal(game,id)
-	page("Beri uang ke "+person.name,"%s\nKas bebas %s\nUang bisa mengubah kekalahan menjadi kemenangan, tetapi tidak pernah pasti. Integritas −20.\n%s%s"%[person.job,Career.money(maxi(0,d.fund-game.reserved())),"Peluang ia menolak dan melapor: %d%%.\n"%no if no>0 else "",suspicion()])
-	for level in 3: option("%s  •  peluang berhasil %d%%  •  risiko bukti kedua %d%%"%[Career.money(game.favour(level,id)),roundi(Career.Contact.win(Career.FAVOURS[level].win,id)*(100-no)/100.0),Career.exposure(level,id)],carry.bind({"kind":"offer","who":id,"label":person.name,"level":level,"amount":game.favour(level,id),"until":d.day+2},project))
+	page("Beri uang ke "+person.name,"%s\nKas bebas %s\nKalau berhasil, kamu menang dan nilai kontraknya dinaikkan diam-diam. Tidak pernah pasti. Integritas −20.\n%s%s"%[person.job,Career.money(maxi(0,d.fund-game.reserved())),"Peluang ia menolak dan melapor: %d%%.\n"%no if no>0 else "",suspicion()])
+	for level in 3: option("%s  •  peluang berhasil %d%%%s"%[Career.money(game.favour(level,id)),roundi(Career.Contact.win(Career.FAVOURS[level].win,id)*(100-no)/100.0),"  •  kontrak +%d%%"%roundi(Career.FAVOURS[level].lift*100) if level>0 else ""],carry.bind({"kind":"offer","who":id,"label":person.name,"level":level,"amount":game.favour(level,id),"until":d.day+2},project))
 	option("Batal",bribe if Career.Contact.behind(game,d.project).size()>1 else project,true)
-
-func bribe_examiner():
-	postponed=true
-	page("Suap petugas pemeriksa",("Ini penggeledahan: lebih banyak saksi, tarifnya dua kali lipat dan peluangnya lebih kecil.\n" if d.case.get("raid",false) else "")+"Jika diterima, kasus ditutup, tetapi rekamannya bisa muncul lagi nanti. Jika ditolak, kamu langsung diputus bersalah dan reputasi −35.\nIntegritas −25.")
-	for level in 3: option("%s  •  peluang diterima %d%%"%[Career.money(game.hush(level)),game.hush_odds(level)],carry.bind({"kind":"exam","who":"petugas","label":"petugas pemeriksa","level":level,"amount":game.hush(level),"until":d.day},examination))
-	option("Batal",examination,true)
 
 # Shopping for a contract, item by item.
 func shopping(only=""):
@@ -2828,7 +3064,7 @@ func shopping(only=""):
 	else: option("Kembali",project if only=="" else close)
 
 func ask_fake(index:int,shop:String):
-	page("Ini melanggar hukum","Barang bekas dari %s dikemas seperti baru. Lolos pemeriksaan, tetapi cepat rusak di tangan pemakainya.\nJejak: nomor seri, mungkin keterangan gudang."%Career.Shop.SHOPS[shop].name)
+	page("Ini melanggar hukum","Barang bekas dari %s dikemas seperti baru. Lolos pemeriksaan, tetapi cepat rusak di tangan pemakainya."%Career.Shop.SHOPS[shop].name)
 	option("Batal",shopping,true)
 	option("Tetap lakukan",func(): result(game.purchase(index,shop),shopping),false,"audit")
 
@@ -2850,7 +3086,7 @@ func supplier_page(id:String):
 	var back=supplier_page.bind(id)
 	var after=func(): page(place.name,game.message); option("Lanjut",back,true)
 	var book=Shop.account(game,id)
-	page(place.name,"Mutu %d.%s%s\nWatak: %s."%[place.quality," Barang tiba dalam %d hari dan kadang molor."%place.days if place.get("days",0)>0 else " Barang langsung tersedia.","\nPemiliknya Hendra." if place.get("owner","")=="hendra" and d.wins>=5 else "",("belum kamu kenal" if book.buys<2 else ("mau diajak bermain nota" if place.honest<50 else "menulis nota apa adanya"))])
+	page(place.name,"Mutu %d.%s%s\nWatak: %s."%[place.quality," Barang tiba dalam %d hari dan kadang molor."%place.days if place.get("days",0)>0 else " Barang langsung tersedia.","\nPemiliknya Hendra." if place.get("owner","")=="hendra" and d.wins>=5 else "",("belum kamu kenal" if book.buys<2 else ("mudah diajak bicara" if place.honest<50 else "lurus dan rapi"))])
 	if not q.get("deal",{}).has(id): option("Tawar harga  •  1 jam  •  peluang %d%%"%mini(75,35+book.buys*4),func(): result(Shop.haggle(game,q,id),after))
 	else: label(list,"Harga kontrak ini "+("turun 5%." if q.deal[id]<1 else "tidak turun."),15)
 	var why=Shop.no_credit(game,id)
@@ -2860,8 +3096,6 @@ func supplier_page(id:String):
 		if id in q.tempo: q.tempo.erase(id)
 		else: q.tempo.append(id)
 		supplier_page(id),false,"uang")
-	if Shop.hidden(game)>0 and not q.has("nota") and game.basket(q).any(func(item): return item.shop==id):
-		risky("Minta nota dilebihkan  •  menutup %d mutasi kas"%Shop.hidden(game),["Nota "+place.name],false,func(): result(Shop.nota(game,q,id),after),back)
 	option("Kembali",suppliers,true)
 
 func ending():
@@ -2869,12 +3103,12 @@ func ending():
 	var fresh=records.check(game)
 	var first=not d.get("counted",false) and records.finish(game,title)
 	d.counted=true
-	page(title,"Hari %d • %d proyek lunas • %d temuan\nKekayaan bersih %s\n"%[d.day,d.wins,d.cases,Career.money(game.wealth())]+Story.epilogue(d))
+	page(title,"Hari %d • %d proyek lunas • %d putusan bersalah\nKekayaan bersih %s\n"%[d.day,d.wins,d.cases,Career.money(game.wealth())]+Story.epilogue(d))
 	if d.end=="Harga Sebuah Keputusan":
 		for line in game.dossier(): label(list,line,16).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	label(list,("Akhir cerita baru. " if first else "")+"Kamu sudah menemukan %d dari %d akhir cerita."%[records.endings.size(),records.ENDINGS.size()]+("" if fresh.is_empty() else " Prestasi baru: "+", ".join(fresh)+"."),16,Color("1c7d47")).autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	if d.end=="Mulai Lagi": option("Buka lembaran baru",func(): d.counted=false; game.reopen(); set_pace(0); close(),true)
-	if d.end in ["Miliarder Arunika",Career.ENOUGH]: option("Lanjut bermain",func(): d.counted=false; game.proceed(); close(),true)
+	if d.end in ["Miliarder Arunika","Triliuner Arunika",Career.ENOUGH]: option({"Miliarder Arunika":"Lanjut mengejar Rp1 triliun"}.get(d.end,"Lanjut bermain"),func(): d.counted=false; game.proceed(); close(),true)
 	option("Prestasi dan akhir cerita",trophies)
 	option("Riwayat",bank)
 	option("Mulai baru",reset_prompt)
@@ -2900,7 +3134,7 @@ func stop_prompt():
 
 func menu():
 	if front: return close()
-	page("Orang Dalam   /   0.37","Raih Rp1 miliar di Kota Arunika. Progres tersimpan otomatis di perangkat.")
+	page("Orang Dalam   /   "+ProjectSettings.get_setting("application/config/version","0.42"),"Dari warung Ibu ke Rp1 triliun. Progres tersimpan otomatis di perangkat.")
 	facts([["lokasi","WASD / panah","Jalan"],["cepat","Shift","Lari"],["mobil","F","Naik atau turun"],["pintu","E","Pakai atau bicara"],["peta","G","Peta"],["ponsel","P","Ponsel"],["jam","T","Kecepatan waktu"],["lokasi","Roda, + −","Zoom"],["peta","Z","Lihat kota"]])
 	option("Kembali",close,true)
 	option("Simpan ke slot",slots_page.bind(true))
@@ -3005,6 +3239,7 @@ func restart(): adopt(Career.new())
 
 # Switch the running world to another career.
 func adopt(career):
+	drop_scene()
 	drop_front()
 	host.shut()
 	host.leave()
@@ -3014,10 +3249,14 @@ func adopt(career):
 		exit_office()
 		telling=not test_mode
 	game=career
+	note("")
+	coach_line=""
+	guest={}
 	fraction=0
 	postponed=false
 	set_pace(0)
 	d=game.d
+	make_room()
 	player.position=d.pos
 	settle_in()
 	player.velocity=Vector3.ZERO

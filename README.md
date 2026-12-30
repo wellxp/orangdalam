@@ -12,8 +12,8 @@ Ambil versi terbaru di halaman [Releases](../../releases/latest). Gratis, tidak 
 
 | Komputer | Berkas |
 |---|---|
-| Windows 10 dan 11 (64-bit) | `Orang-Dalam-0.41-Windows.zip` |
-| Mac (Apple Silicon dan Intel) | `Orang-Dalam-0.41-macOS.zip` |
+| Windows 10 dan 11 (64-bit) | `Orang-Dalam-0.46-Windows.zip` |
+| Mac (Apple Silicon dan Intel) | `Orang-Dalam-0.46-macOS.zip` |
 
 **Windows:** ekstrak zip, lalu klik dua kali `Orang Dalam.exe`. Kalau muncul "Windows protected your PC", klik **More info**, lalu **Run anyway**.
 

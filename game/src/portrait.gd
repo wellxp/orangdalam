@@ -7,9 +7,10 @@ var initial=""
 var hue=Color.WHITE
 
 # Everybody without a desk in an office. The model at the door is the same one.
-const FACES={"Ibu":"32_Female","Karto":"29","Yanto":"12","Mbak Yu":"29_Female","Lina":"Female_10",
+const FACES={"Ibu":"32_Female","Pak Hasan":"08","Karto":"29","Yanto":"12","Mbak Yu":"29_Female","Lina":"Female_10",
 	"Surya":"14","Hendra":"31","Mega":"Female_15","Tigor":"07","Ratna":"33_Female","Udin":"13","Kevin":"15",
 	"Sutarjo":"29","Endah":"29_Female","Burhan":"05","Wiryo":"32","Vera":"Female_12","Parno":"13","Tania":"23_Female_Doctor","Raka":"04","Samsul":"12",
+	"Gatot":"13","Darto":"07","Nurul":"Female_05","Harsono":"31","Marwan":"16","Yulia":"Female_13","Subagyo":"30","Retno":"30_Female",
 	"Slamet":"11","Gunawan":"30","Sinta":"Female_12","Hadi":"32",
 	"Wening Larasati":"Female_02","Galih Santosa":"16","Broto Kusumo":"08",
 	"Mira":"Female_13","Joko":"02","Putri":"Female_06","Yusuf":"05","Dedi":"29","Wati":"30_Female"}
@@ -21,6 +22,15 @@ static func model_of(who:String) -> String:
 		for person in place:
 			if person[0]==who: return "res://assets/staff/Character_%s.glb"%person[2]
 	return ""
+
+# Bapak wears an olive shirt; the same model in blue is somebody else.
+const BAPAK=Color(1,.86,.62)
+static func wash(actor:Node3D,color:Color):
+	for part in actor.find_children("*","MeshInstance3D",true,false):
+		for i in part.mesh.get_surface_count():
+			var skin=part.get_active_material(i).duplicate()
+			skin.albedo_color=color
+			part.set_surface_override_material(i,skin)
 
 func setup(who:String,side:float):
 	custom_minimum_size=Vector2(side,side)
@@ -52,6 +62,7 @@ func setup(who:String,side:float):
 	view.add_child(sun)
 	var actor=(load(path) as PackedScene).instantiate()
 	view.add_child(actor)
+	if who=="Pak Hasan": wash(actor,BAPAK)
 	# The first frame of the walk faces the camera; the rest pose does not.
 	var motion:AnimationPlayer=actor.find_child("AnimationPlayer",true,false)
 	motion.play("Armature")

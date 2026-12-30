@@ -3,7 +3,7 @@ extends RefCounted
 # and his notebook outlives him.
 
 const TYPES=["modal","tagih","buku"]
-const LOAN=[4000000,40000000,200000000]
+const LOAN=[4000000,40000000,200000000,2000000000,15000000000]
 const DAYS=35
 const MARGIN=.3
 const FRIENDS=["rizal","bayu","agus"]
@@ -23,7 +23,8 @@ static func tick(g):
 	if gone(g) and d.story.told.get("hendra",0)==1 and not p.get("ledger",false):
 		p.ledger=true
 		d.inside.traces=d.inside.traces.filter(func(item): return item.who!="hendra" or not item.act.begins_with("Menerima uang muka"))
-		g.violate(["Transfer dari Hendra","Buku catatan Hendra"],4,"Menerima uang muka dari Hendra")
+		g.Insider.trace(g,"Menerima uang muka dari Hendra",["Buku catatan Hendra"])
+		g.Bureau.raise(g,15)
 		g.Insider.mail(g,{"type":"buku","owner":"Hendra"})
 	if gone(g) and p.taken>0 and not p.read:
 		p.read=true
@@ -44,7 +45,7 @@ static func letter(g,m:Dictionary) -> Array:
 	var money=g.money(m.get("amount",0))
 	match m.type:
 		"modal": return ["surya","“Bank menyuruhmu menunggu. Saya tidak. Ada %s di tas ini, dan beberapa nomor yang mau mengangkat teleponmu.”\n\nKembalikan %s dalam %d hari. Rizal, Bayu, dan Agus langsung lebih akrab denganmu."%[money,g.money(owed(m.amount)),DAYS],[["Ambil uangnya  •  +"+money,["Catatan Surya"]],["Tolak  •  integritas +3",null]],speaker(g)]
-		"buku": return ["nadia","“Komisi menyita buku catatan %s. Namamu ada di halaman tengah, lengkap dengan jumlahnya.”\n\nAda dua bukti baru tentang uang yang dulu kamu terima.%s"%[m.get("owner","Surya")," Pemeriksaan akan menyusul." if m.has("owner") else ""],[["Lanjut",null]]]
+		"buku": return ["nadia","“Komisi menyita buku catatan %s. Namamu ada di halaman tengah, lengkap dengan jumlahnya.”\n\n%s"%[m.get("owner","Surya"),"Jumlahnya terlalu kecil untuk diurus." if g.Bureau.safe(g) else "Risiko inspeksi naik."],[["Lanjut",null]]]
 	var last=g.d.patron.late>=2
 	return ["surya","“Saya tidak pernah menagih dua kali kepada orang yang sama. Kepadamu sudah %d kali.”\n\nUtangmu %s."%[g.d.patron.late+1,money] if last else "“Tiga puluh lima hari cepat, ya? Saya tunggu di rumah. Tidak perlu lewat bank.”\n\nUtangmu %s."%money,
 		[["Bayar  •  "+money,["Mutasi kas"]],["Pinjamkan nama usahamu  •  utang lunas",["Surat kuasa palsu","Keterangan notaris"]],

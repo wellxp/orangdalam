@@ -1,5 +1,5 @@
 extends RefCounted
-# Steps between the first contract and the first billion, so there is always
+# Steps between the first contract and the first trillion, so there is always
 # something close enough to reach.
 
 const STEPS=[
@@ -22,9 +22,16 @@ const STEPS=[
 	["kaya",250000000,"Kekayaan Rp250 juta","Kamu bisa berhenti di sini, dan tidak ada yang akan menyalahkanmu."],
 	["kaya",400000000,"Kekayaan Rp400 juta","Ada yang menamai anaknya dengan namamu. Atau begitulah kata Ibu."],
 	["lunas",60,"60 proyek lunas","Rak lama akhirnya patah. Kamu membeli lemari."],
-	["kaya",600000000,"Kekayaan Rp600 juta","Lebih dari separuh jalan. Kota terlihat lebih kecil dari lantai atas."],
+	["kaya",600000000,"Kekayaan Rp600 juta","Kota terlihat lebih kecil dari lantai atas."],
 	["kaya",800000000,"Kekayaan Rp800 juta","Rani mengirim foto motor pinjaman yang dulu kamu pakai mengantar nasi."],
-	["kaya",1000000000,"Kekayaan Rp1 miliar",""]
+	["kaya",1000000000,"Kekayaan Rp1 miliar",""],
+	["kaya",3000000000,"Kekayaan Rp3 miliar","Bank mengirim orang untuk menemuimu. Kamu tidak perlu antre lagi."],
+	["lunas",80,"80 proyek lunas","Kamu menandatangani kontrak sambil menelepon. Isinya sudah hafal."],
+	["kaya",10000000000,"Kekayaan Rp10 miliar","Namamu dipakai sebagai satuan ukur di pasar. “Sekaya itu, ya?”"],
+	["kaya",30000000000,"Kekayaan Rp30 miliar","Ibu masih menghitung kembalian lima ratus rupiah."],
+	["kaya",100000000000,"Kekayaan Rp100 miliar","Orang mulai berdiri saat kamu masuk ruangan."],
+	["kaya",300000000000,"Kekayaan Rp300 miliar","Dari puncak menara kota, hampir semua yang terlihat pernah kamu kerjakan."],
+	["kaya",1000000000000,"Kekayaan Rp1 triliun",""]
 ]
 
 static func fresh() -> Dictionary: return {"done":[],"ready":false}

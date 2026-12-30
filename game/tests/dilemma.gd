@@ -57,7 +57,7 @@ func run():
 	g=firm(); g.d.wins=1; for i in 40: g.d.day+=1; D.tick(g)
 	check(g.d.inside.mail.is_empty(),"beginners are left alone")
 	# One at a time, spread out, never the same twice.
-	g=firm(); var seen=[]; var days=[]
+	g=firm(); g.d.story.gov=3; g.d.skills.bangunan=1; var seen=[]; var days=[]
 	for i in 200:
 		g.d.day+=1; D.tick(g)
 		for m in g.d.inside.mail.duplicate():
@@ -66,10 +66,29 @@ func run():
 	var unique={}; for id in seen: unique[id]=true
 	check(seen.size()>=8 and unique.size()==seen.size(),"stories %d"%seen.size())
 	for i in range(1,days.size()): check(days[i]-days[i-1]>=7,"room to breathe")
+	# Nobody writes about things the player never did or does not own.
+	g=firm(["rizal"],3); g.Insider.trace(g,"x",["A","B"],"rizal"); g.d.merge({"cash":0,"crew":[],"lost":1,"skills":{"barang":9,"teknologi":0,"jasa":0,"bangunan":0}},true); g.d.story.gov=0
+	for id in ["retak","kasur","pekerja","berkas","murid"]: check(not D.ready(g,id),"nothing to write about: "+id)
+	g.d.merge({"cash":5000000,"crew":[{"id":"x","due":99}],"lost":0},true); g.d.skills.bangunan=1; g.d.story.gov=2
+	for id in ["retak","kasur","pekerja","berkas","murid"]: check(D.ready(g,id),"now it fits: "+id)
+	g.d.inside.closed=["CV Tiga Saudara"]; check(not D.ready(g,"pinjaman") and not Career.News.ready("mesin_bekas",g.d),"Tigor has closed")
+	g=firm(); g.d.skills.bangunan=0; g.d.inside.mail=[{"type":"dilema","id":"retak","until":14},{"type":"dilema","id":"magang","until":14}]; g.save_game("user://dilemma"); var again=Career.new(); again.load_game("user://dilemma"); check(again.d.inside.mail.size()==1 and again.d.inside.mail[0].id=="magang","taken back on loading")
+	g=firm(); g.d.story.gov=3; check(Career.News.ready("dokumenter",g.d),"clean firm in the paper"); g.d.story.bribes=1; check(not Career.News.ready("dokumenter",g.d),"not with bribes")
+	# Trouble on the way belongs to the kind of work.
+	for job in Career.Catalog.JOBS:
+		check(Career.Catalog.suits(Career.Catalog.JOBS[job].risk,job),"own risk "+job)
+		for won in 40:
+			g=firm(); g.d.wins=won%12; g.d.rolls=won*7; g.d.last_event=""; var trouble=g.incident(job); check(trouble=="" or Career.Catalog.suits(trouble,job),"%s in %s"%[trouble,job])
+	# A private client complains for itself; no citizens, no sign at an agency.
+	for job in Career.Catalog.kinds(false):
+		check(g.Insider.COMPLAINT.has(job),"complaint about "+job)
+		g=firm(); g.d.inside.harm=[{"day":10,"kind":job,"title":Career.Catalog.JOBS[job].title,"cost":1000,"place":7,"state":"seen","gov":false,"why":"fake","who":"raka"}]
+		var hurt={"type":"harm","index":0,"list":[0],"until":14}; g.d.inside.mail=[hurt]; var page=g.Insider.letter(g,hurt)
+		check(page[0]=="raka" and "rekondisi" in page[1] and not "arga" in page[1].replace("Harga",""),"the client speaks "+job); g.Insider.answer(g,hurt,1); check("Klien" in g.message,"no citizens "+job)
 	# Consequences arrive.
 	g=firm([],0); g.d.dilemma.later=[{"id":"retak","day":12,"text":"x","effect":{"rep":-5}}]; g.d.dilemma.next=99; g.d.day=11; D.tick(g); check(g.d.inside.mail.is_empty(),"not yet"); g.d.day=12; D.tick(g); check(g.d.inside.mail[0].type=="susulan" and g.d.dilemma.later.is_empty(),"it comes back")
 	# Tidying and blame.
-	g=firm(); g.Insider.trace(g,"x",["A","B"]); D.tidy(g,1); check(g.d.inside.traces[0].proof.size()==1,"one less"); D.blame(g,"C",false); check(g.d.inside.traces[0].proof==["A","C"],"it sticks"); D.tidy(g,5); check(g.d.inside.traces.is_empty(),"all gone")
+	g=firm(); g.d.bureau.total=4000000000; g.d.bureau.risk=30.0; D.tidy(g,1); check(g.Bureau.risk(g)==22,"calmer"); D.blame(g,"C",false); check(g.Bureau.risk(g)>=30,"it sticks"); D.tidy(g,5); check(g.Bureau.risk(g)==0,"all gone")
 	# After Hendra comes Gunawan.
 	g=firm(["bayu"],5); check(g.Insider.rival(g)=="hendra","Hendra first"); g.d.story.told.kabar=0; g.d.inside.war.quiet=500; g.d.inside.war.offered=true
 	var kinds={}

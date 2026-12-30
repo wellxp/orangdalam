@@ -4,7 +4,7 @@ extends RefCounted
 # rupiah for a small firm; "fund" grows with the business tier. The last choice
 # is always free, so an event can never block the player. Evidence goes to audit.
 
-const SCALE=[1,5,20]
+const SCALE=[1,5,20,100,500]
 const EVENTS={
 	"hujan_warung":{"who":"ibu","when":{"day":3},"text":"“Atap warung bocor lagi. Ember sudah tiga.”","choices":[
 		["Perbaiki sendiri","Atapnya rapat lagi. Ibu membungkuskan makan malam.",{"hours":2,"energy":10,"rel":8,"stress":-5}],
@@ -61,8 +61,8 @@ const EVENTS={
 		["Tolak","“Bapakmu juga begitu.” Pesannya terhapus sendiri.",{"integrity":8,"rel":-15}],
 		["Terima uangnya","Transfer masuk tanpa keterangan.",{"fund":1500000,"integrity":-20,"rel":15,"proof":["Transfer tanpa keterangan","Pesan Surya"]}],
 		["Tidak membalas","Tanda pesan terbaca tetap menyala.",{"rel":-5}]]},
-	"dokumenter":{"who":"lina","when":{"wins":6,"rep":40},"text":"“Saya menulis tentang usaha yang tumbuh tanpa orang dalam. Bersedia diikuti sehari?”","choices":[
-		["Buka pintu bengkel","Judulnya: Anak Penjual Nasi yang Membaca Kontrak.",{"hours":3,"energy":10,"rep":6,"rel":12}],
+	"dokumenter":{"who":"lina","when":{"wins":6,"rep":40,"clean":true},"text":"“Saya menulis tentang usaha yang tumbuh tanpa orang dalam. Bersedia diikuti sehari?”","choices":[
+		["Izinkan ikut sehari","Judulnya: Anak Penjual Nasi yang Membaca Kontrak.",{"hours":3,"energy":10,"rep":6,"rel":12}],
 		["Belum nyaman","“Kalau berubah pikiran, hubungi saya.”",{}]]},
 	"mesin_bekas":{"who":"tigor","when":{"wins":5},"text":"“Aku mau jual mesin pemotong. Adikku butuh biaya sekolah. Harganya di bawah pasar.”","choices":[
 		["Beli dengan harga pasar","“Kamu tidak menawar?” Tigor menjabat tanganmu lama sekali.",{"fund":-800000,"rep":2,"rel":20}],
@@ -91,20 +91,20 @@ const EVENTS={
 	"pelanggan_setia":{"who":"ratna","when":{"wins":7},"text":"“Pelanggan lama saya pindah kepadamu. Saya ingin tahu, apa yang kurang dari kami?”","choices":[
 		["Jawab dengan jujur","Percakapan itu berakhir dengan dua gelas teh lagi.",{"hours":1,"energy":0,"rel":14}],
 		["Rahasia perusahaan","“Tentu saja.” Ratna tersenyum tipis.",{"rel":-4}]]},
-	"kontrak_ganda":{"who":"ayu","when":{"wins":6},"text":"“Ada salah ketik di kontrak lama. Kami membayar Anda lebih kecil dari seharusnya.”","choices":[
+	"kontrak_ganda":{"who":"ayu","when":{"wins":6,"private":1},"text":"“Ada salah ketik di kontrak lama. Kami membayar Anda lebih kecil dari seharusnya.”","choices":[
 		["Periksa bersama","Selisihnya dibayar hari itu juga.",{"hours":1,"energy":5,"fund":350000,"rel":10}],
 		["Lupakan saja","“Anda yakin? Baik, saya tutup.”",{"rel":3}]]},
-	"atasan_dimas":{"who":"dimas","when":{"wins":5},"text":"“Atasan saya marah karena laporan pemasok hilang. Salinannya ada padamu?”","choices":[
+	"atasan_dimas":{"who":"dimas","when":{"wins":5,"private":1},"text":"“Atasan saya marah karena laporan pemasok hilang. Salinannya ada padamu?”","choices":[
 		["Cari dan kirim","Dimas selamat dari rapat paginya.",{"hours":1,"energy":5,"rel":14}],
 		["Tidak ada","Dimas menyusun ulang semuanya dari awal.",{"rel":-2}]]},
-	"izin_tetangga":{"who":"reza","when":{"tier":1},"text":"“Tetangga bengkelmu keberatan soal suara mesin. Izinnya sah, tapi hubungan baik lebih murah dari sengketa.”","choices":[
-		["Pasang peredam","Tetangga mengirim sepiring pisang goreng.",{"fund":-300000,"rep":3,"rel":8}],
+	"izin_tetangga":{"who":"reza","when":{"tier":1,"office":true},"text":"“Tetangga kantormu keberatan. Kurir barangmu sering parkir di depan pagarnya. Izin kantormu sah, tapi hubungan baik lebih murah dari sengketa.”","choices":[
+		["Sewa tempat parkir kurir","Tetangga mengirim sepiring pisang goreng.",{"fund":-300000,"rep":3,"rel":8}],
 		["Tunjukkan izin","Tetangga diam, dan menutup jendelanya keras-keras.",{"rep":-2}]]},
 	"lelah":{"who":"ibu","when":{"stress":25},"text":"“Matamu merah. Kapan terakhir kali kamu tidur sebelum tengah malam?”","choices":[
 		["Libur sore ini","Kalian menonton sungai sampai lampu jalan menyala.",{"hours":4,"energy":0,"stress":-25,"rel":6}],
 		["Sebentar lagi selesai","Ibu meletakkan teh di samping berkasmu.",{"stress":-3}]]},
 	"cicilan":{"who":"fajar","when":{"debt":true},"text":"“Cicilan pertama sering terlewat karena lupa. Mau saya bantu susun jadwal bayarnya?”","choices":[
-		["Susun jadwal","Tanggalnya sekarang tertempel di dinding kantormu.",{"hours":1,"energy":5,"stress":-10,"rel":8}],
+		["Susun jadwal","Tanggalnya sekarang tertempel di sampul buku kasmu.",{"hours":1,"energy":5,"stress":-10,"rel":8}],
 		["Saya ingat, kok","“Semoga begitu.”",{}]]},
 	"puskesmas":{"who":"maya","when":{"gov":4},"text":"“Puskesmas di seberang sungai kekurangan kursi tunggu. Anggarannya baru ada tahun depan.”","choices":[
 		["Sumbang secara terbuka","Sumbangannya diumumkan resmi, tanpa imbalan apa pun.",{"fund":-900000,"integrity":5,"rep":6,"rel":10}],
@@ -146,8 +146,18 @@ const EVENTS={
 		["Terlalu sibuk","“Tidak apa-apa. Lain kali.” Rani tidak menyebut kapan.",{"rel":-8,"stress":5}]]}
 }
 
+# Bought or rented.
+static func has_office(d:Dictionary) -> bool: return d.premises>0 or d.rents.has("office")
+
+# A shop that had to close no longer writes about its business.
+static func shut(who:String,d:Dictionary) -> bool: return preload("res://src/people.gd").PEOPLE[who].get("firm","-") in d.inside.closed
+
 static func ready(id:String,d:Dictionary) -> bool:
-	if d.news.seen.has(id): return false
+	return not d.news.seen.has(id) and fits(id,d)
+
+# Does this message make sense in this career?
+static func fits(id:String,d:Dictionary) -> bool:
+	if shut(EVENTS[id].who,d): return false
 	var when=EVENTS[id].when
 	for key in when:
 		match key:
@@ -155,6 +165,13 @@ static func ready(id:String,d:Dictionary) -> bool:
 				if d[key]<when[key]: return false
 			"gov":
 				if d.story.gov<when.gov: return false
+			"office":
+				if not has_office(d): return false
+			# Finished work for a private client.
+			"private":
+				if d.wins-d.story.gov<when["private"]: return false
+			"clean":
+				if d.inside.dirty>0 or d.story.bribes>0: return false
 			"business":
 				if not d.business: return false
 			"debt":

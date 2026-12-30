@@ -166,38 +166,6 @@ static func snubbed(g,q:Dictionary):
 		g.d.inside.ring[who].owed+=roundi(q.price*.015/1000)*1000
 		g.d.inside.ring[who].next=g.d.day+2
 
-# A padded invoice explains where bribe money went. The supplier now knows.
-static func hidden(g) -> int: return g.Insider.open_items(g).filter(func(item): return "Mutasi kas" in item.proof).size()
-
-static func nota(g,q:Dictionary,id:String) -> String:
-	var spent=0
-	for item in g.basket(q): if item.shop==id: spent+=item.price
-	if spent==0 or not SHOPS.has(id): return "Belanja dahulu di sini."
-	if hidden(g)==0: return "Tidak ada mutasi kas yang perlu ditutupi."
-	if q.has("nota"): return "Kontrak ini sudah punya nota tambahan."
-	var fee=maxi(50000,roundi(spent*.1/1000)*1000)
-	if g.d.fund-g.reserved()<fee: return "Perlu %s kas bebas."%g.money(fee)
-	if not g.spend(1,0): return g.why(1,0)
-	q.nota=true
-	g.d.integrity=clampi(g.d.integrity-8,0,100)
-	if SHOPS[id].honest>=50:
-		account(g,id).buys=0
-		if g.roll(100)<30: g.Insider.trace(g,"Meminta nota palsu di "+SHOPS[id].name,["Laporan "+SHOPS[id].name])
-		g.record("%s menolak. “Nota saya sesuai barangnya.”"%SHOPS[id].name)
-		return ""
-	g.move(g.BUSINESS,SHOPS[id].name,fee,"Nota tambahan",q)
-	q.cost+=fee
-	q.profit-=fee
-	q.paid=q.get("paid",0)+fee
-	for item in g.Insider.open_items(g): item.proof.erase("Mutasi kas")
-	g.d.inside.traces=g.d.inside.traces.filter(func(item): return not item.proof.is_empty())
-	g.Insider.trace(g,"Nota dilebihkan, "+q.title,["Nota "+SHOPS[id].name])
-	var book=account(g,id)
-	book.nota+=1
-	if book.next<=g.d.day: book.next=g.d.day+15+g.roll(15)
-	g.record("%s menulis nota yang kamu minta."%SHOPS[id].name)
-	return ""
-
 # Every morning: bills fall due, and accomplices think of their own future.
 static func tick(g):
 	var s=g.d.suppliers
@@ -211,8 +179,3 @@ static func tick(g):
 			account(g,item.shop).blocked=true
 			account(g,item.shop).buys=0
 			g.record("%s belum dibayar dan berhenti melayanimu."%SHOPS[item.shop].name)
-	for id in s.known:
-		var book=s.known[id]
-		if book.nota>0 and g.d.day>=book.next and g.d.case.is_empty() and not g.Insider.waits(g,"vendor"):
-			book.next=g.d.day+40
-			g.Insider.mail(g,{"type":"vendor","shop":id,"amount":g.Insider.CLAIM[g.d.tier]})

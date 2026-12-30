@@ -78,10 +78,10 @@ func run():
 	check("tanpa pernah membayar" in Story.epilogue(g.d) and "memulihkan nama" in Story.epilogue(g.d),"clean epilogue")
 	var quiet=career(9)
 	print("Compromised: ",quiet[1]," → ",quiet[0].d.end)
-	check("peringatan" in quiet[1] and not "tanpa pernah" in Story.epilogue(quiet[0].d),"compromised epilogue")
+	check(not "peringatan" in quiet[1] and not "tanpa pernah" in Story.epilogue(quiet[0].d),"compromised epilogue")
 	var dirty=career(1,true)
 	print("Bribes: ",dirty[1]," → ",dirty[0].d.end)
-	check(dirty[0].d.end=="Harga Sebuah Keputusan","legal ending")
+	check(dirty[0].d.cases==0 and Story.headline(dirty[0].d)!="Miliarder Arunika","bribes lead to a billion, not to the clean ending")
 	# A save from before the story existed keeps its progress.
 	var old=Career.new()
 	old.d.business=true; old.d.jobs=3; old.d.wins=4; old.d.fund=5000000

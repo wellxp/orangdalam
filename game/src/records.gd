@@ -20,9 +20,11 @@ const LIST={
 	"murni":["Miliarder bersih","Capai Rp1 miliar tanpa suap"],
 	"kilat":["Kilat","Capai Rp1 miliar sebelum hari 200"],
 	"keras":["Kota yang keras","Capai Rp1 miliar di tingkat Sulit"],
+	"triliun":["Triliuner","Capai Rp1 triliun"],
+	"raja":["Kebal hukum","Bebas dari sidang dengan total korupsi di atas Rp10 miliar"],
 	"cukup":["Tahu kapan berhenti","Berhenti sebelum Rp1 miliar"]
 }
-const ENDINGS=["Saksi Pelapor","Nama Baik Pak Hasan","Miliarder Arunika","Juragan Arunika","Kaya, tapi Terjerat","Surya Berikutnya","Pemilik Kota","Cukup Sampai Sini","Mulai Lagi","Harga Sebuah Keputusan"]
+const ENDINGS=["Saksi Pelapor","Nama Baik Pak Hasan","Miliarder Arunika","Triliuner Arunika","Juragan Arunika","Kaya, tapi Terjerat","Surya Berikutnya","Pemilik Kota","Cukup Sampai Sini","Mulai Lagi","Harga Sebuah Keputusan"]
 
 var keep=true
 var found={}
@@ -53,7 +55,7 @@ static func earned(g,id:String) -> bool:
 	match id:
 		"awal": return d.wins>=1
 		"bersih": return d.wins>=10 and clean(d)
-		"besar": return d.tier==2
+		"besar": return d.tier>=2
 		"raksasa": return d.town.fallen>=1
 		"pemburu": return d.town.fallen>=3
 		"juragan": return d.retail.own.size()>=3
@@ -67,6 +69,8 @@ static func earned(g,id:String) -> bool:
 		"murni": return rich and clean(d)
 		"kilat": return rich and d.day<200
 		"keras": return rich and d.level==2
+		"triliun": return d.end=="Triliuner Arunika"
+		"raja": return d.bureau.settled>=10000000000 and d.cases==0 and d.verdicts.is_empty()
 		"cukup": return d.end=="Cukup Sampai Sini"
 	return false
 

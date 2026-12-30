@@ -38,6 +38,8 @@ func line(part:String,what:String):
 	scene.update_ui()
 	check(scene.coach_box.visible and part in scene.coach_text.text,"%s: %s"%[what,scene.coach_text.text])
 
+func game_says(text:String): scene.game.record(text); scene.update_ui()
+
 func run():
 	scene=load("res://Main.tscn").instantiate(); scene.test_mode=true; root.size=Vector2i(1280,720); root.add_child(scene); await process_frame
 	var g=scene.game
@@ -59,18 +61,26 @@ func run():
 	g.deliver(); line("belum masuk","waiting for the money")
 	while g.d.wins==0: g.sleep_day()
 	scene.close(); check(not scene.coach_box.visible,"done after the first payment")
+	# Messages are small and leave by themselves.
+	for size in [1.0,1.5]:
+		scene.settings.text=size; scene.rebuild_ui()
+		game_says("Kepada Ibu  •  "+"pesan yang cukup panjang ".repeat(12)); for i in 3: await process_frame
+		var spot=scene.info.get_global_rect(); check(scene.info.visible and spot.size.x<=scene.NOTE_WIDE*size+1 and spot.size.y<110*size and absf(spot.get_center().x-scene.get_viewport().get_visible_rect().size.x*.5)<2,"small message %s"%spot)
+		scene.age_notes(2.5); check(scene.info.visible,"time to read"); scene.menu(); scene.age_notes(20); scene.close(); check(scene.info.visible,"waits under a page")
+		scene.age_notes(7); check(not scene.info.visible,"gone"); scene.update_ui(); scene.rebuild_ui(); check(not scene.info.visible,"stays gone"); game_says("Pendek"); check(scene.info.visible and scene.info.size.x<140*size,"the next one"); scene.age_notes(4)
+	scene.settings.text=1.0; scene.rebuild_ui()
 	# Skipping.
-	g=firm(0); g.d.jobs=0; g.d.business=false; scene.adopt(g); scene.d.story.told=scene.d.story.told; scene.update_ui(); check(scene.coach_box.visible,"new career"); scene.end_coaching(); check(not scene.coach_box.visible and Coach.card(g.d,"bank").is_empty(),"skipped")
+	g=firm(0); g.d.jobs=0; g.d.business=false; scene.adopt(g); scene.d.story.told=scene.d.story.told; scene.update_ui(); check(scene.coach_box.visible,"new career"); scene.overlay.hide(); scene.age_notes(15); scene.update_ui(); check(not scene.coach_box.visible,"a hint does not stay"); scene.d.coach.seen.jalan=true; scene.update_ui(); check(scene.coach_box.visible,"the next hint does");  scene.end_coaching(); check(not scene.coach_box.visible and Coach.card(g.d,"bank").is_empty(),"skipped")
 	scene.handbook(); await fits("handbook"); click("Petunjuk di layar"); check(g.d.coach.on,"switched on again")
 	for i in Coach.BOOK.size(): scene.topic(i); await fits(Coach.BOOK[i][0])
 	scene.phone(); await fits("phone"); click("Buku Panduan"); scene.menu(); await fits("menu")
 	# Every other card appears on its page.
 	g=firm(); g.known("bayu").rel=70; g.d.inside.ring.rizal={"owed":0,"next":99,"nephew":false,"wage":0}; g.known("rizal"); g.Insider.trace(g,"x",["A"]); scene.adopt(g); scene.telling=true
-	for step in [["pemerintah",func(): scene.tender(true,"seragam")],["usaha",scene.business],["bank",scene.bank],["pejabat",scene.person_page.bind("bayu")],["belakang",scene.back_door.bind(true,"seragam",1.0)],["jejak",scene.traces]]:
+	for step in [["pemerintah",func(): scene.tender(true,"seragam")],["usaha",scene.business],["bank",scene.bank],["pejabat",scene.person_page.bind("bayu")],["belakang",scene.back_door.bind(true,"seragam",1.0)],["jejak",scene.risk_page]]:
 		step[1].call(); check(says(step[0]),"card "+step[0]); await fits(step[0])
 	g.d.retail.own.alat={"level":2,"stock":0,"policy":0,"last":0}; scene.retail(); check(says("toko"),"card shops"); scene.line_page("alat"); check(says("monopoli"),"card monopoly"); await fits("line"); g.d.retail.own={}
 	Career.Election.open(g); scene.election(); check(says("pemilihan"),"card election"); await fits("election")
-	g.d.case={"stage":"exam","items":[]}; scene.examination(); check(says("diperiksa"),"card examination"); await fits("examination")
+	g.d.bureau.total=4000000000; g.Bureau.begin(g); scene.examination(); check(says("diperiksa"),"card examination"); await fits("examination")
 	check(Coach.CARDS.keys().all(func(id): return id in ["kalah","pemasok"] or id in g.d.coach.seen or id in ["tender","tinjau","menang","belanja"]),"every card has a page")
 	# Surya comes after a lost public tender, Ratih the morning after.
 	for index in 2:
@@ -84,8 +94,7 @@ func run():
 	# Goals lead somewhere.
 	g=firm(5); g.d.tier=1; g.d.story.gov=1; scene.adopt(g); check(scene.goal()[0]==26,"first shop"); g.d.coach.seen.toko=true; check("5 proyek lagi" in scene.goal()[1],"progress: "+scene.goal()[1])
 	Career.Election.open(g); check("sikap" in scene.goal()[1],"election goal"); scene.objective(); check(scene.overlay.visible and not "sikap" in scene.goal()[1],"seen once")
-	for i in 20: g.Insider.trace(g,"x%d"%i,["A"]); 
-	check("jejak" in scene.goal()[1],"traces goal")
+	g.d.bureau.total=4000000000; g.d.bureau.risk=60.0; g.d.bureau.who="gatot"; check("inspektur" in scene.goal()[1],"inspector goal")
 	var old=firm().d.duplicate(true); old.erase("coach"); check(Coach.step(Career.new().upgrade(old))=="","old careers are not lectured")
 	print("%d coach checks, %d failures"%[n,fails])
 	quit(1 if fails>0 else 0)

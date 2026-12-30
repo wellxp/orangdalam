@@ -85,7 +85,7 @@ func run():
 	job=scene.game.contract(false,.3); scene.game.bid(scene.game.estimate(job,job.base,95)); scene.update_ui(); heard.call("keluar","bid")
 	scene.d.project.stage="sign"; scene.update_ui(); heard.call("menang","won"); scene.d.project.stage="lost"; scene.update_ui(); heard.call("kalah","lost")
 	scene.d.project={}; scene.d.day+=1; scene.update_ui(); heard.call("pagi","morning")
-	scene.d.case={"stage":"exam","items":[]}; scene.update_ui(); heard.call("awas","examination"); scene.d.case={}
+	scene.d.case={"stage":"exam","due":9,"items":[]}; scene.update_ui(); heard.call("awas","examination"); scene.d.case={}
 	scene.update_ui(); check(scene.sound.played.is_empty(),"nothing happened, no sound")
 	scene.d.news.id="nasi_bungkus"; scene.news(); heard.call("pesan","message"); scene.d.news.id=""
 	scene.close(); scene.d.hour=9; scene.update_ui(); check(scene.sound.theme=="kota" and scene.sound.ambience=="siang","day")

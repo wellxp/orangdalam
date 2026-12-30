@@ -66,6 +66,13 @@ func run():
 			if effect.get("fund",0)<0: poor.d.news={"id":id,"seen":{},"next":0}; check(poor.react(id,i)!="" and poor.d.fund==0 and poor.d.news.id==id,"refusal "+id)
 	# Every event can come up, in a stable order.
 	var g=firm(); g.d.stress=70; g.d.debt=1; g.d.day=200
+	# Nobody complains about an office the player does not have.
+	g.d.premises=0; g.d.rents.erase("office"); check(not Career.News.ready("izin_tetangga",g.d),"no office, no neighbours")
+	g.d.news.id="izin_tetangga"; g.save_game("user://people"); var homeless=Career.new(); homeless.load_game("user://people"); check(homeless.d.news.id=="","taken back")
+	g.d.premises=1; g.save_game("user://people"); homeless.load_game("user://people"); check(homeless.d.news.id=="izin_tetangga","kept with an office"); g.d.news.id=""
+	for event in Events.values():
+		for line in [event.text]+event.choices.map(func(choice): return choice[0]+choice[1]):
+			check(not "bengkelmu" in line.to_lower() and (not "kantormu" in line or event.when.has("office")),"belongs to the player: "+line)
 	for id in Events: check(Career.News.ready(id,g.d),"reachable "+id)
 	g.d.story.told["kabar"]=0
 	check(not Career.News.ready("giliran",g.d) and not Career.News.ready("jabatan_bayu",g.d) and g.meet("surya")!="","no scheme after the arrest")
@@ -93,7 +100,7 @@ func run():
 	g=firm(); check(g.lesson("karto")!="" and g.d.skills.bangunan==0,"lesson needs trust"); g.bond("karto",50)
 	check(g.lesson("karto")=="" and g.d.skills.bangunan==1 and g.d.energy==90,"lesson"); check(g.lesson("karto")!="","weekly"); g.d.day+=7; g.lesson("karto"); g.d.day+=7; g.d.hour=7; g.d.energy=100; g.lesson("karto"); g.d.day+=7; check(g.lesson("karto")!="" and g.d.skills.bangunan==3,"lesson limit")
 	# A proven violation costs trust.
-	g=firm(); g.known("ratih"); g.known("surya"); g.d.case={"stage":"ruling","items":[{"day":1,"proof":["a","b"]}],"due":1}; g.verdict(); check(g.relation("ratih")==10 and g.relation("surya")==30 and g.relation("ibu")==90,"verdict")
+	g=firm(); g.known("ratih"); g.known("surya"); g.d.case={"stage":"sidang","items":[],"due":1}; g.Bureau.punish(g,false); check(g.relation("ratih")==10 and g.relation("surya")==30 and g.relation("ibu")==90,"verdict")
 	# Saves, old and new.
 	g=firm(); g.meet("ratih"); g.d.news.id="puskesmas"; g.save_game("user://people"); var other=Career.new(); other.load_game("user://people"); check(other.relation("ratih")==31 and other.d.news.id=="puskesmas","save")
 	g.d.erase("people"); g.d.erase("news"); g.save_game("user://people"); other=Career.new(); other.load_game("user://people"); check(other.relation("ratih")==25 and other.d.news.id=="","old save")

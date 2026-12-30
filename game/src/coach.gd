@@ -34,12 +34,12 @@ const CARDS={
 	"bank":["Rani","“Uang pribadi untuk hidup, kas usaha untuk proyek. Pindahkan lewat sini.”"],
 	"pejabat":["Surya","“Orang yang suka dijamu bisa diajak kerja sama kalau relasinya 60. Yang jujur malah melapor.”"],
 	"belakang":["Surya","“Satu tender, satu cara. Tiap orang punya batas, dan semuanya menagih belakangan.”"],
-	"jejak":["Surya","“Dua bukti untuk satu kejadian cukup untuk menghukummu. Di atas 30 kamu diawasi, di atas 60 disadap.”"],
+	"jejak":["Surya","“Di bawah satu miliar, tidak ada yang peduli. Di atas itu, temui inspekturnya sebelum angkanya seratus.”"],
 	"toko":["Rani","“Tokomu memberi laba tiap minggu dan memasok proyekmu dengan harga modal. Mulai dari yang paling sering kamu kerjakan.”"],
 	"monopoli":["Mega","“Beli pesaingmu satu per satu, nanti kamu yang menentukan harga. Tapi jangan serakah, orang mencatat.”"],
 	"pemasok":["Rani","“Tiga kali belanja di tempat yang sama, biasanya boleh bayar belakangan. Bayar tepat waktu, ya.”"],
 	"pemilihan":["Lina","“Sumbangan resmi diumumkan dan ada batasnya. Uang tanpa catatan lebih kuat, dan itu yang kami cari.”"],
-	"diperiksa":["Ratih","“Dua putusan berat mengakhiri kariermu. Mengaku meringankan sanksi, tetapi tetap tercatat.”"]
+	"diperiksa":["Ratih","“Setelah inspeksi ada jaksa, lalu hakim. Mengaku sekarang jauh lebih ringan. Dua putusan bersalah menutup usahamu.”"]
 }
 
 # The card for a page, or an empty array. It is only given once.
@@ -59,7 +59,7 @@ static func tick(g):
 	if g.d.end!="" or not g.d.business: return
 	# Nobody needs an introduction to a door they already opened.
 	if c.met=="" and (not g.d.inside.ring.is_empty() or g.d.inside.dirty>0): c.met="self"
-	if c.met=="" and g.d.wins>0 and (c.lost>=1 or g.d.story.gov>=3) and g.reachable("surya")=="" and not g.Insider.waits(g,"surya") and g.d.case.is_empty():
+	if c.met=="" and g.d.wins>0 and (c.lost>=1 or g.d.story.gov>=3 or g.d.story.get("vow",-1)==1) and g.reachable("surya")=="" and not g.Insider.waits(g,"surya") and g.d.case.is_empty():
 		g.known("surya")
 		g.Insider.mail(g,{"type":"surya"})
 	elif c.met!="" and not c.warned:
@@ -69,7 +69,7 @@ static func tick(g):
 
 static func letter(_g,m:Dictionary) -> Array:
 	if m.type=="surya": return ["surya","“Tender pemerintah tidak cuma soal hitungan. Yang sering menang biasanya kenal orang di dalam.”\n\n“Bayu di Pekerjaan Umum orangnya enak diajak bicara. Mau kukenalkan?”",[["Minta dikenalkan dengan Bayu",null],["Tidak, aku pakai cara biasa  •  integritas +3",null]]]
-	return ["ratih","“Banyak pengusaha baru dihubungi perantara. Awalnya cuma perkenalan.”\n\n“Dua bukti untuk satu kejadian cukup untuk putusan. Dua putusan berat menutup usahamu. Kalau ada yang memaksa, laporkan.”",[["Lanjut",null]]]
+	return ["ratih","“Banyak pengusaha baru dihubungi perantara. Awalnya cuma perkenalan.”\n\n“Uang kecil jarang kami urus. Tapi begitu jumlahnya besar, namamu pindah ke meja saya. Kalau ada yang memaksa, laporkan.”",[["Lanjut",null]]]
 
 static func answer(g,m:Dictionary,index:int) -> String:
 	if m.type=="surya":
@@ -85,7 +85,7 @@ static func answer(g,m:Dictionary,index:int) -> String:
 
 # ---- The book on the phone.
 const BOOK=[
-	["Tujuan","misi","Kumpulkan kekayaan bersih Rp1 miliar. Jalannya boleh bersih atau kotor, dan akhir ceritanya mengikuti pilihanmu.\n\nTombol kuning di kiri bawah selalu menunjukkan langkah berikutnya."],
+	["Tujuan","misi","Kumpulkan kekayaan bersih Rp1 miliar, lalu kejar Rp1 triliun. Jalannya boleh bersih atau kotor, dan akhir ceritanya mengikuti pilihanmu.\n\nTombol kuning di kiri bawah selalu menunjukkan langkah berikutnya."],
 	["Kota yang bergerak","suara","Mulai hari 40 kota punya musim. Tahun ajaran baru atau festival membuat labanya lebih besar, kenaikan harga bahan membuatnya tipis. Musimnya tertulis di halaman tender.\n\nSesekali satu pesaing naik daun dan jadi lebih kuat. Menang dua kali darinya untuk menghentikannya."],
 	["Kalah tender","tender","Halaman hasil menunjukkan selisih poin dan satu perubahan yang bisa membuatmu menang. Setelah tiga kekalahan berturut-turut, pengalamanmu menambah nilai sedikit demi sedikit sampai kamu menang."],
 	["Modal dari Surya","audit","Surya menawarkan uang besar tanpa syarat bank dan mengenalkanmu pada pejabat. Dalam 35 hari kamu mengembalikan 30% lebih banyak. Bukunya menyimpan namamu, dan ia tidak selalu bebas."],
@@ -98,7 +98,8 @@ const BOOK=[
 	["Belanja pribadi","jamtangan","Toko di Pasar Baru menjual makanan, obat, pakaian, perabot, dan emas. Barang tetap memberi manfaat setiap hari.\n\nHadiah untuk pejabat adalah pelanggaran."],
 	["Orang dalam","suara","Jamu pejabat sampai relasinya 60, lalu ajak kerja sama. Watak menentukan jawabannya.\n\nTiap orang punya cara, batas, dan permintaan sendiri. Satu tender hanya bisa memakai satu cara."],
 	["Mengantar amplop","uang","Uang suap dibawa tunai ke rumah penerimanya. Ikuti titik kuning di jalan, lalu tekan E di depan rumahnya.\n\nPejabat baru ada setelah jam pulang. Malam lebih sepi, dan kendaraan di depan rumah mudah diingat tetangga."],
-	["Jejak dan hukum","audit","Setiap pelanggaran meninggalkan bukti. Dua bukti untuk satu kejadian cukup untuk putusan, dan dua putusan berat mengakhiri karier.\n\nKecurigaan di bawah 30: belum ada yang mencari. 30: diawasi dan bisa diperiksa. 60: disadap. 100: penggeledahan mendadak. Turunkan lewat Usaha, Jejak."],
+	["Risiko inspeksi","audit","Total korupsi adalah laba dari proyek yang kamu menangkan atau jalankan lewat suap. Selama di bawah Rp1 miliar, tidak ada yang memeriksa.\n\nDi atas itu risiko naik tiap hari, makin besar totalnya makin cepat. Di 50% kamu tahu siapa inspekturnya dan bisa mendatangi rumahnya. Di 100% inspeksi dimulai. Berhenti main kotor 20 hari membuatnya turun.\n\nInspektur yang dibayar menutup semua perbuatan lama. Setelah itu hanya laba baru yang dihitung."],
+	["Jaksa dan hakim","buku","Inspeksi yang tidak selesai naik ke jaksa, lalu ke sidang. Keduanya bisa didatangi di rumah, tetapi yang jujur akan menolak. Cari tahu wataknya dulu.\n\nPengacara menurunkan peluang bersalah. Kalau bersalah kamu membayar denda dan tender pemerintah ditutup sementara, tetapi usahamu tetap jalan. Putusan bersalah kedua mengakhiri karier."],
 	["Reputasi dan integritas","reputasi","Reputasi naik dari proyek yang selesai baik. Reputasi membuka tingkat usaha dan menambah nilai tender.\n\nIntegritas mencatat caramu berbisnis."],
 	["Pemilihan dan sanggahan","kantor","Wali kota yang kamu biayai memberi proyek dan menahan kasusmu, sampai ia pergi.\n\nKalau kubu lawan berkuasa, sebagian tender sudah diatur. Kalah tanpa alasan jelas? Ajukan sanggahan."]
 ]

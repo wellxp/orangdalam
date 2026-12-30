@@ -131,9 +131,7 @@ static func fall(g):
 	e.mine=false
 	e.foe=false
 	e.until=mini(e.until,g.d.day+15)
-	# His aide only remembers those who left enough lying around.
-	var tidy=g.Insider.proofs(g.d.inside.traces.filter(func(item): return not item.light))<3
-	g.Insider.trace(g,"Membiayai "+name_of(e.mayor),["Buku catatan wali kota"]+([] if tidy else ["Keterangan ajudan"]))
+	g.Insider.trace(g,"Membiayai "+name_of(e.mayor),["Buku catatan wali kota"])
 	g.Insider.expose(g)
 	g.Insider.mail(g,{"type":"downfall"})
 
@@ -197,6 +195,7 @@ static func appoint(g,kind:String) -> String:
 	q.no="P%03d %s"%[g.d.ledger.projects,q.title]
 	q.stage="sign"
 	q.final="sign"
+	q.dirty=true
 	q.protest=true
 	q.report="Penunjukan langsung dari %s. Tidak ada peserta lain."%name_of(g.d.election.mayor)
 	if not g.d.project.is_empty(): g.d.parked.append(g.d.project)
@@ -218,7 +217,7 @@ static func letter(g,m:Dictionary) -> Array:
 			return ["lina","“%s terpilih menjadi wali kota.”\n\n%s"%[mayor,after],[["Lanjut",null]]]
 		"grant": return ["","“Ada paket %s. Tidak perlu tender, uang muka separuh. Kamu siap, kan?”\n\nNilainya dua kali proyekmu yang biasa."%g.Catalog.JOBS[m.kind].title.to_lower(),[["Terima penunjukan langsung",["Surat penunjukan","Keterangan panitia"]],["Tolak",null]],mayor+"  /  Wali kota"]
 		"levy": return ["","“Pembangunan butuh partisipasi. Teman lama pasti mengerti.”\n\nIa meminta %s."%money,[["Bayar  •  "+money,["Mutasi kas","Keterangan ajudan"]],["Tolak  •  perlindungan hilang",null]],mayor+"  /  Wali kota"]
-		"downfall": return ["lina","“%s ditangkap semalam. Penyidik membawa buku catatannya, dan namamu ada di dalamnya.”\n\nPerlindunganmu hilang dan semua jejak kini dibuka. Makin rapi kamu, makin sedikit yang bisa mereka buktikan."%mayor,[["Lanjut",null]]]
+		"downfall": return ["lina","“%s ditangkap semalam. Penyidik membawa buku catatannya, dan namamu ada di dalamnya.”\n\nPerlindunganmu hilang. %s"%[mayor,"Untungnya nilaimu masih terlalu kecil untuk diurus." if g.Bureau.safe(g) else "Risiko inspeksi naik, dan mulai sekarang ia naik lebih cepat."],[["Lanjut",null]]]
 	return []
 
 static func answer(g,m:Dictionary,index:int) -> String:
@@ -240,7 +239,7 @@ static func answer(g,m:Dictionary,index:int) -> String:
 			else:
 				e.mine=false
 				e.foe=true
-				if g.roll(100)<35: g.Insider.expose(g,"Keterangan ajudan")
+				if g.roll(100)<35: g.Insider.expose(g)
 				g.record("%s mencoret namamu dari daftar teman."%name_of(e.mayor))
 	g.d.inside.mail.erase(m)
 	return ""

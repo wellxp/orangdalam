@@ -5,6 +5,7 @@ extends RefCounted
 static func fresh() -> Dictionary: return {"next":0,"told":{},"later":[]}
 
 const TYPES=["dilema","susulan"]
+const News=preload("res://src/news.gd")
 
 # Effects: pay and get are parts of the usual sum for this size of company.
 # proof leaves a trace, tidy removes that many proofs. "later" is a list of
@@ -27,9 +28,9 @@ const STORIES={
 	"pembukuan":{"who":"lina","need":"any","text":"“Saya menulis tentang pengusaha baru. Boleh saya lihat pembukuanmu? Kalau tidak ada apa-apa, itu bagus untukmu.”","choices":[
 		["Buka semuanya",{"open":true},""],
 		["Tolak dengan sopan",{"rep":-1},"Lina menulis satu kalimat pendek, lalu menutup bukunya."]]},
-	"kiriman":{"who":"ratna","need":"any","text":"“Anak buah saya mengirim dua kali, tetapi menagihmu sekali. Kamu menerima berapa?”","choices":[
+	"kiriman":{"who":"ratna","need":"any","text":"“Sopir saya salah alamat. Beberapa kardus barang saya diturunkan di tempatmu. Kamu menerima berapa?”","choices":[
 		["Bilang cuma satu",{"get":.6,"integrity":-6,"later":[[50,8,"“Saya sudah menghitung ulang gudang. Saya tidak marah. Saya cuma tahu sekarang.”",{"bond":-25,"rep":-3}]]},"Barangnya kamu jual pelan-pelan."],
-		["Kembalikan kelebihannya",{"integrity":3,"bond":12,"later":[[60,9,"“Saya cerita ke pelanggan lain soal kiriman itu. Ada yang menanyakan nomormu.”",{"rep":3}]]},"Ratna mengirim orang untuk mengambilnya."]]},
+		["Kembalikan semuanya",{"integrity":3,"bond":12,"later":[[60,9,"“Saya cerita ke pelanggan lain soal kiriman itu. Ada yang menanyakan nomormu.”",{"rep":3}]]},"Ratna mengirim orang untuk mengambilnya."]]},
 	"pameran":{"who":"kevin","need":"any","text":"“Ayo patungan bikin proyek yang bisa dipamerkan. Kalau ramai, kita bagi hasil.”","choices":[
 		["Ikut patungan",{"pay":1.5,"bond":8,"later":[[55,15,"“Ramai sekali! Ini bagianmu. Wali kota sampai berfoto dua kali.”",{"get":2.6,"rep":3}],[100,15,"“Hujan tiga hari. Tidak ada yang datang. Maaf, ya.”",{"rep":1}]]},"Kevin sudah memesan spanduk sebelum kamu selesai bicara."],
 		["Lain kali",{},"Kevin mencoret namamu dari spanduk."]]},
@@ -59,13 +60,25 @@ const STORIES={
 		["Bantu menyusun ulang",{"bond":10,"integrity":3,"rep":1},"Kalian bekerja sampai lampu kantor dimatikan."]]}
 }
 
+# Does this story match what the player has really done and owns?
+static func fits(d:Dictionary,id:String) -> bool:
+	if News.shut(STORIES[id].who,d): return false
+	match id:
+		"retak": return d.skills.bangunan>0
+		"kasur": return d.cash>=2000000
+		"pekerja": return not d.crew.is_empty()
+		"amplop": return d.wins>d.story.gov
+		"berkas": return d.story.gov>0
+		"murid": return d.wins>=5 and d.lost==0
+	return true
+
 static func ready(g,id:String) -> bool:
 	var story=STORIES[id]
-	if g.d.dilemma.told.has(id): return false
+	if g.d.dilemma.told.has(id) or not fits(g.d,id): return false
 	if not story.has("speaker") and g.reachable(story.who)!="": return false
 	match story.need:
 		"dirty": return g.d.inside.dirty>0 and not g.d.inside.traces.is_empty()
-		"clean": return g.d.inside.dirty==0 and g.d.wins>=5 and g.d.violations.is_empty() and g.d.cases==0
+		"clean": return g.d.inside.dirty==0 and g.d.wins>=5 and g.d.cases==0
 		"ring": return not g.d.inside.ring.is_empty() and (id!="arsip" or g.d.inside.ring.has("rizal"))
 	return true
 
@@ -152,16 +165,9 @@ static func apply(g,id:String,effect:Dictionary,late=false):
 	if effect.has("tidy"): tidy(g,effect.tidy)
 	if effect.has("proof"): blame(g,effect.proof,effect.get("light",false))
 
-static func tidy(g,count:int):
-	for i in count:
-		var list=g.d.inside.traces.filter(func(item): return not item.light)
-		if list.is_empty(): list=g.d.inside.traces
-		if list.is_empty(): return
-		list[0].proof.pop_back()
-		if list[0].proof.is_empty(): g.d.inside.traces.erase(list[0])
+static func tidy(g,count:int): g.Bureau.calm(g,8*count)
 
-# New evidence sticks to the latest serious trace, if there is one.
+# Somebody remembers, which only matters to those with much to hide.
 static func blame(g,proof:String,light:bool):
-	var list=g.d.inside.traces.filter(func(item): return not item.light)
-	if light or list.is_empty(): g.Insider.trace(g,"Keputusan yang diragukan",[proof],"",true)
-	else: list[-1].proof.append(proof)
+	g.Insider.trace(g,"Keputusan yang diragukan",[proof],"",true)
+	g.Bureau.raise(g,3 if light else 8)

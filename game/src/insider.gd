@@ -10,7 +10,7 @@ const OFFICERS={"sari":6,"agus":6,"maya":7,"irfan":7,"bayu":8,"laras":8,"wulan":
 # suspicion they can stand, and what they ask for.
 const TRAITS={
 	"bayu":{"can":["markup","thin"],"rest":5,"fear":100,"asks":["cut","campaign"],"about":"Rakus dan berani. Bisa menaikkan pagu dan menutup mata soal mutu."},
-	"rizal":{"can":["steer","leak"],"rest":6,"fear":60,"asks":["cut","nephew"],"about":"Memegang berkas semua dinas. Mundur kalau mulai diawasi."},
+	"rizal":{"can":["steer","leak"],"rest":6,"fear":60,"asks":["cut","nephew"],"about":"Memegang berkas semua dinas. Mundur kalau risiko inspeksi lewat 60%."},
 	"agus":{"can":["steer","thin"],"rest":8,"fear":45,"asks":["cut","clean"],"about":"Sebentar lagi pensiun. Penakut, dan minta namanya bersih."},
 	"irfan":{"can":["leak"],"rest":4,"fear":45,"asks":["gift"],"about":"Hanya mau membocorkan harga. Imbalannya untuk puskesmas."}
 }
@@ -22,10 +22,10 @@ const VOICE={
 	"agus":{"cut":["“Maaf merepotkan. Bisa hari ini? Lewat amplop biasa saja.”","“Saya tidak bisa tidur sejak paket itu. Tolong cepat diselesaikan.”"],"squeeze":["“Kalau saya ditanya, saya tidak kuat bohong. Kamu mengerti maksud saya?”","“Istri saya menyuruh saya mengaku. Tolong yakinkan saya.”"]},
 	"irfan":{"cut":["“Bukan untuk saya. Tapi tolong jangan ditunda.”"],"squeeze":["“Saya sudah menulis suratnya. Belum saya kirim.”"]}
 }
-const TREAT=[150000,600000,2500000]
-const CLAIM=[300000,3000000,20000000]
-const NEPHEW=[500000,2000000,5000000]
-const COVER=[100000,400000,2000000]
+const TREAT=[150000,600000,2500000,10000000,40000000]
+const CLAIM=[300000,3000000,20000000,150000000,1200000000]
+const NEPHEW=[500000,2000000,5000000,20000000,80000000]
+const COVER=[100000,400000,2000000,15000000,120000000]
 # owed: the part of the contract they expect back, in percent.
 # proof: always left behind. second: left with these odds. Two make a case.
 const MODES={
@@ -58,11 +58,33 @@ const HARM={
 	"furnitur":["sari","“Bangku baru di kelas empat ambruk. Dimas kecil kakinya dijahit.”"],
 	"":["ibu","“Tetangga cerita barang dari proyekmu sudah rusak. Ibu jawab apa, Nak?”"]
 }
+# Private clients speak for themselves.
+const COMPLAINT={
+	"atk":"“Kertas dari kamu bikin mesin fotokopi macet, dan separuh pulpennya kering. Kami beli lagi di toko sebelah.”",
+	"furnitur":"“Dua kursi dari kamu patah minggu ini. Yang satu sedang diduduki tamu.”",
+	"olahraga":"“Net dan bola dari kamu rusak di pertandingan pertama. Karyawan kami menertawakannya.”",
+	"percetakan":"“Cetakannya luntur dan halamannya lepas. Saya malu membagikannya.”",
+	"laptop":"“Laptop dari kamu mati satu per satu. Teknisi bilang isinya barang lama.”",
+	"printer":"“Printer dari kamu macet semua. Seharian kami menulis nota dengan tangan.”",
+	"cctv":"“Semalam ada yang masuk lewat pintu belakang. Kamera darimu tidak merekam apa-apa.”",
+	"servis":"“Komputer yang kamu servis rusak lagi, dan datanya ikut hilang.”",
+	"jaringan":"“Internetnya putus terus. Kami bekerja dari warung kopi sebelah.”",
+	"web":"“Situs buatanmu mati sejak pagi. Pelanggan mengira kami tutup.”",
+	"aplikasi":"“Aplikasinya membocorkan nomor pelanggan kami. Teleponnya tidak berhenti berdering.”",
+	"katering":"“Tiga orang kami sakit perut setelah makan siang darimu.”",
+	"logistik":"“Barangnya sampai, tapi separuhnya pecah.”",
+	"kebersihan":"“Lantainya masih lengket. Tamu mulai mengeluh.”",
+	"keamanan":"“Penjaga darimu tertidur. Pintu belakang terbuka sampai pagi.”",
+	"taman":"“Tanaman yang kamu pasang mati semua dalam dua minggu.”",
+	"gedung":"“Plafon yang kamu rawat jatuh tadi pagi. Untung ruangannya kosong.”",
+	"renovasi":"“Atap yang kamu renovasi bocor. Kami menaruh ember di ruang rapat.”",
+	"":"“Hasil pekerjaanmu sudah rusak. Kami kecewa.”"
+}
 const FALLEN={"tigor":"“Kami tutup hari ini. Tiga tender kalah, padahal hitungan kami benar. Dua adikku sekarang mencari kerja harian.”","udin":"“Toko kujual, Dik. Rencananya buat anakku. Aku tidak paham kenapa syarat tendernya selalu berubah.”"}
 
 static func fresh() -> Dictionary:
 	return {"ring":{},"traces":[],"deals":{"day":0,"list":{}},"mail":[],"harm":[],"closed":[],"jailed":{},"dirty":0,"turn":0,"flag":{},"chase":0,"told":0,"whistle":false,"staff":0,
-		"grief":0,"stage":0,"confessed":false,"war":{"next":0,"quiet":0,"offered":false}}
+		"grief":0,"stage":0,"war":{"next":0,"quiet":0,"offered":false}}
 
 static func name_of(id:String) -> String: return People.PEOPLE[id].name
 static func office(kind:String) -> int:
@@ -82,40 +104,32 @@ static func helper(g,kind:String,mode="") -> String:
 
 # Why somebody of yours will not help today, or an empty string.
 static func unwilling(g,id:String) -> String:
-	if heat(g)>=nature(id).fear and nature(id).fear<100: return "%s tidak berani. Kecurigaan harus di bawah %d."%[name_of(id),nature(id).fear]
+	if heat(g)>=nature(id).fear and nature(id).fear<100: return "%s tidak berani. Risiko inspeksi harus di bawah %d%%."%[name_of(id),nature(id).fear]
 	if g.d.day<g.d.inside.ring[id].get("rest",0): return "%s minta jeda sampai hari %d."%[name_of(id),g.d.inside.ring[id].rest]
 	return ""
 
 static func spare(g) -> int: return g.d.fund-g.reserved()
 
+# What was done, for the page about it and for a court.
 static func trace(g,act:String,proof:Array,who="",light=false):
 	g.d.inside.traces.append({"day":g.d.day,"act":act,"proof":proof,"who":who,"light":light})
+	if not light: g.Bureau.deed(g)
 
 static func proofs(list:Array) -> int: return list.reduce(func(sum,item): return sum+item.proof.size(),0)
 
-# Nobody watches a small firm. Attention grows with the contracts.
-const ATTENTION=[.5,.8,1.0]
 # Part of the price paid up front when the tender was arranged from inside.
 const RUSH=.3
 static func rushed(g,kind:String) -> bool: return modes(g,kind,true).any(func(mode): return mode in ["leak","steer","markup"])
 
-# Chance per thousand that somebody finds the traces today.
-static func danger(g) -> int: return ceili(ATTENTION[g.d.tier]*(.1 if g.Election.protected(g) else (1.4 if g.Election.clean_city(g) else 1.0))*g.d.inside.traces.reduce(func(sum,item): return sum+item.proof.size()*(.2 if item.light else .6),0.0))
+# Serious deeds that people still remember.
+static func open_items(g) -> Array: return g.d.inside.traces.filter(func(item): return not item.light)
 
-# How warm it is getting, 0 to 100.
-static func heat(g) -> int: return mini(100,danger(g)*10+proofs(g.d.violations)*12)
-
-# 0 quiet, 1 watched, 2 tapped, 3 about to be raided.
-const STAGES=["Tenang","Diawasi","Disadap","Siap digeledah"]
-const NOTES=["Belum ada yang memperhatikan.","Saksi mulai bicara. Kejadian lama bisa mendapat bukti baru.","Setiap kecurangan baru hampir pasti meninggalkan dua bukti, dan orang dalammu ketakutan.","Penggeledahan bisa datang malam mana pun."]
+# How close an inspection is, 0 to 100.
+static func heat(g) -> int: return g.Bureau.risk(g)
+# 0 quiet, 1 an inspector has your name, 2 nearly there, 3 any day now.
 static func stage(g) -> int:
 	var warm=heat(g)
-	return 3 if warm>=100 else (2 if warm>=60 else (1 if warm>=30 else 0))
-
-# Chance per thousand of being found out today.
-# While nobody is watching, nobody finds anything: the first warning always
-# comes before the first examination.
-static func found(g) -> int: return 120 if stage(g)==3 else danger(g)*[0,2,4][stage(g)]
+	return 3 if warm>=95 else (2 if warm>=75 else (1 if warm>=50 else 0))
 
 # ---- Winning people over
 static func treat(g,id:String) -> String:
@@ -210,7 +224,7 @@ static func use(g,mode:String,job:Dictionary) -> String:
 
 static func stain(g,mode:String,title:String,id:String,value:int):
 	var info=MODES[mode]
-	trace(g,"%s, %s"%[info.name,title],[info.proof]+([info.second] if g.roll(100)<info.odds+(45 if stage(g)>=2 else 0) else []),id)
+	trace(g,"%s, %s"%[info.name,title],[info.proof],id)
 	g.d.story.bribes+=1
 	g.d.integrity=clampi(g.d.integrity-8,0,100)
 	g.strain(6)
@@ -280,7 +294,13 @@ static func won(g):
 			mail(g,{"type":"fall","who":step[1],"amount":CLAIM[g.d.tier]})
 
 static func delivered(g,q:Dictionary):
-	g.d.inside.harm.append({"day":g.d.day+8+g.roll(8),"kind":q.kind,"title":q.title,"cost":roundi(q.price*.08),"place":office(q.kind),"state":"wait"})
+	g.d.inside.harm.append({"day":g.d.day+8+g.roll(8),"kind":q.kind,"title":q.title,"cost":roundi(q.price*.08),"place":office(q.kind),"state":"wait","gov":q.gov,"why":"fake" if q.has("fake") else "thin","who":g.Contact.speaker(g,q)})
+
+# [speaker, text]. Scars from before 0.46 do not say who the client was.
+static func complaint(scar:Dictionary) -> Array:
+	if not scar.has("gov"): return HARM[""]
+	if scar.gov: return HARM.get(scar.kind,HARM[""])
+	return [scar.who if scar.who!="" else "dimas",COMPLAINT.get(scar.kind,COMPLAINT[""])]
 
 # ---- Messages that want an answer
 static func mail(g,item:Dictionary):
@@ -298,30 +318,25 @@ static func letter(g,m:Dictionary) -> Array:
 	if m.type in g.Dilemma.TYPES: return g.Dilemma.letter(g,m)
 	if m.type in g.Patron.TYPES: return g.Patron.letter(g,m)
 	if m.type in g.Town.TYPES: return g.Town.letter(g,m)
+	if m.type in g.Bureau.TYPES: return g.Bureau.letter(g,m)
 	match m.type:
-		"gossip": return ["ibu","“Tadi ada yang bertanya-tanya soal tendermu di warung. Bukan orang sini. Kamu tidak apa-apa, Nak?”\n\nAda yang mulai memperhatikanmu. Jejakmu masih bisa diurus sebelum ada panggilan.",[["Lanjut",null]]]
-		"press": return ["lina","“Saya memegang cerita tentang tender yang kamu menangkan. Besok lusa terbit. Mau memberi tanggapan?”",[["Beri keterangan  •  1 jam  •  reputasi −3",null],["Pasang iklan besar  •  %s  •  berita ditunda"%money,["Kontrak iklan"]],["Tolak berkomentar  •  reputasi −6",null]]]
-		"betray": return [m.who,"“Maaf. Mereka menawarkan keringanan kalau saya bicara lebih dulu.”\n\n%s menyerahkan semua yang ia tahu tentangmu."%name_of(m.who),[["Lanjut",null]]]
+		"betray": return [m.who,"“Maaf. Mereka menawarkan keringanan kalau saya bicara lebih dulu.”\n\n%s menyerahkan semua yang ia tahu tentangmu. %s"%[name_of(m.who),"Usahamu masih terlalu kecil untuk diurus Komisi." if g.Bureau.safe(g) else "Risiko inspeksi naik."],[["Lanjut",null]]]
 		"fall": return [m.who,FALLEN[m.who],[["Bantu modal  •  "+money,null],["Diam saja  •  stres +10",null]]]
 		"harm":
 			var list=scars_of(g,m)
 			var scar=list[0]
-			var talk=HARM.get(scar.kind,HARM[""])
+			var talk=complaint(scar)
 			var more="" if list.size()==1 else " %d pekerjaan lain juga rusak."%(list.size()-1)
-			var ignored=g.d.inside.harm.filter(func(old): return old.state=="left").size()
+			var ignored=g.d.inside.harm.filter(func(old): return old.state=="left" and old.get("gov",true)).size() if scar.get("gov",true) else 0
 			if ignored>=5: more+=" Warga berkumpul di depan balai kota membawa namamu."
 			elif ignored>=2: more+=" Warga mulai mengumpulkan tanda tangan."
-			return [talk[0],talk[1]+"\n\nIni %s, proyek yang mutunya kamu kurangi.%s"%[scar.title.to_lower(),more],[["Perbaiki dengan uangmu  •  "+g.money(bill_of(list)),null],["Bilang itu bukan salahmu  •  stres +15",null]]]
-		"vendor": return ["","“Nota yang dulu masih saya simpan. Usaha saya sedang sepi. Kamu pasti paham.”\n\nIa meminta %s."%money,[["Bayar  •  "+money,["Mutasi kas"]],["Tolak  •  bisa melapor",null]],g.Shop.SHOPS[m.shop].name+"  /  Pemasok"]
-		"staff": return ["","“Saya menemukan nota yang tidak cocok. Saya punya anak, saya tidak mau ikut terseret.”",[["Beri bonus  •  "+money,["Mutasi kas"]],["Minta tolong diam saja",null],["Berhentikan",null]]]
+			return [talk[0],talk[1]+"\n\nIni proyek %s. %s%s"%[scar.title.to_lower() if scar.kind!="cctv" else "pemasangan CCTV",{"fake":"Kamu mengirim barang rekondisi sebagai barang baru.","thin":"Mutunya sengaja kamu kurangi."}.get(scar.get("why",""),"Mutu barangnya kamu kurangi."),more],[["Perbaiki dengan uangmu  •  "+g.money(bill_of(list)),null],["Bilang itu bukan salahmu  •  stres +15",null]]]
 		"claim":
 			if m.kind=="clean": return [m.who,"“Dua tahun lagi saya pensiun. Tolong bereskan semua yang menyebut nama saya.”\n\nIa minta kamu membayar juru buku %s."%money,[["Bereskan  •  "+money,null],["Tolak  •  bisa berkhianat",null]]]
 			if m.kind=="gift": return [m.who,"“Puskesmas kekurangan alat tensi dan kasur. Sumbangkan, lalu kita impas.”\n\nNilainya %s."%money,[["Sumbangkan  •  "+money,null],["Tolak  •  bisa berkhianat",null]]]
-			var text={"cut":say(g,m,"cut"),"nephew":"“Keponakan saya baru lulus. Taruh saja di kantormu. Tidak perlu masuk tiap hari.”","campaign":"“Kursi kepala bidang sebentar lagi kosong. Saya perlu biaya, dan kamu perlu saya di sana.”","squeeze":say(g,m,"squeeze")}[m.kind]
+			var text={"cut":say(g,m,"cut"),"nephew":"“Keponakan saya baru lulus. Masukkan saja ke usahamu. Tidak perlu masuk tiap hari.”","campaign":"“Kursi kepala bidang sebentar lagi kosong. Saya perlu biaya, dan kamu perlu saya di sana.”","squeeze":say(g,m,"squeeze")}[m.kind]
 			if m.kind=="nephew": return [m.who,text,[["Terima  •  %s / 30 hari"%g.money(NEPHEW[g.d.tier]),["Daftar gaji"]],["Tolak  •  bisa berkhianat",null]]]
 			return [m.who,text+"\n\nIa meminta %s."%money,[["Bayar  •  "+money,["Mutasi kas","Kuitansi "+name_of(m.who)]]]+([] if m.get("haggled",false) else [["Tawar separuh  •  1 jam",null]])+[["Tolak  •  bisa berkhianat",null]]]
-		"stage": return ["nadia","“Ada yang meminta salinan mutasi rekeningmu. Saya tidak boleh bilang siapa.”\n\nKamu mulai diawasi. Kejadian lama bisa mendapat saksi baru.",[["Lanjut",null]]] if m.level==1 else ["dimas","“Teleponku berbunyi aneh tiap kita bicara. Jangan bahas apa pun di ponsel.”\n\nPonselmu disadap. Kecurangan baru hampir pasti meninggalkan dua bukti.",[["Lanjut",null]]]
-		"plea": return ["ratih","“Berkasmu sudah setebal dua jari. Kalau kamu datang sendiri malam ini, saya masih bisa menulisnya sebagai pengakuan.”\n\nMengaku hanya bisa sekali. Putusannya ringan, tetapi kamu mengembalikan %s."%money,[["Datang dan mengaku  •  "+money,null],["Abaikan",null]]]
 		"war":
 			var foe=m.get("foe","hendra")
 			if m.kind=="poach": return [foe,taunt(g,m)%name_of(m.who),[["Bayar lebih  •  "+money,["Mutasi kas"]],["Biarkan pergi  •  ia tahu banyak tentangmu",null]]]
@@ -362,22 +377,8 @@ static func answer(g,m:Dictionary,index:int) -> String:
 	if m.type in g.Dilemma.TYPES: return g.Dilemma.answer(g,m,index)
 	if m.type in g.Patron.TYPES: return g.Patron.answer(g,m,index)
 	if m.type in g.Town.TYPES: return g.Town.answer(g,m,index)
+	if m.type in g.Bureau.TYPES: return g.Bureau.answer(g,m,index)
 	match m.type:
-		"press":
-			if index==0:
-				if not g.spend(1,0): return g.why(1,0)
-				d.rep=maxi(0,d.rep-3)
-				g.bond("lina",5,"Memberi keterangan")
-				g.record("Beritanya berimbang. Reputasi −3.")
-			elif index==1:
-				error=pay(g,"Kabar Arunika",m.amount,"Iklan")
-				if error!="": return error
-				trace(g,"Membeli iklan supaya berita ditunda",["Kontrak iklan"],"",true)
-				if d.audit>0: d.audit+=4
-				g.record("Beritanya ditunda, begitu juga pemanggilan. Lina mencatat siapa yang meminta.")
-			else:
-				d.rep=maxi(0,d.rep-6)
-				g.record("“Yang bersangkutan menolak berkomentar.” Reputasi −6.")
 		"fall":
 			if index==0:
 				error=pay(g,name_of(m.who),m.amount,"Bantuan modal")
@@ -391,60 +392,20 @@ static func answer(g,m:Dictionary,index:int) -> String:
 		"harm":
 			var list=scars_of(g,m)
 			if index==0:
-				error=pay(g,"Tukang",bill_of(list),"Perbaikan warga")
+				error=pay(g,"Tukang",bill_of(list),"Perbaikan "+list[0].title)
 				if error!="": return error
 				for scar in list: scar.state="fixed"
 				d.integrity=clampi(d.integrity+8,0,100)
-				g.record("Kerusakan diperbaiki. Tidak ada yang bertanya siapa yang membayar.")
+				g.record("Kerusakan diperbaiki. "+("Tidak ada yang bertanya siapa yang membayar." if list[0].get("gov",true) else "Kliennya tidak mempermasalahkan lagi."))
 			else:
 				for scar in list: scar.state="left"
 				g.strain(15)
 				d.integrity=clampi(d.integrity-10,0,100)
-				trace(g,"Mengurangi mutu, "+list[0].title,["Keluhan warga"]+(["Liputan Kabar Arunika"] if list.size()>2 else []),"")
-				g.record("Kerusakannya dibiarkan. Warga mulai mengeluh.")
-		"plea":
-			if index==0:
-				error=pay(g,"Kas kota",m.amount,"Pengembalian uang negara")
-				if error!="": return error
-				d.inside.confessed=true
-				expose(g)
-				for item in d.violations: item.light=true
-				d.audit=d.day+1
-				d.inside.told=2
-				d.integrity=clampi(d.integrity+10,0,100)
-				g.record("Kamu datang sendiri. Ratih menulis semuanya sebagai pengakuan.")
-			else: g.record("Kamu mematikan ponsel.")
+				trace(g,"Mengurangi mutu, "+list[0].title,["Keluhan warga" if list[0].get("gov",true) else "Keluhan klien"]+(["Liputan Kabar Arunika"] if list.size()>2 else []),"")
+				g.record("Kerusakannya dibiarkan. "+("Warga mulai mengeluh." if list[0].get("gov",true) else "Kliennya bercerita ke mana-mana."))
 		"war":
 			error=fight(g,m,index)
 			if error!="": return error
-		"staff":
-			if index==0:
-				error=pay(g,g.CREW[m.staff].name,m.amount,"Bonus diam")
-				if error!="": return error
-				trace(g,"Bonus diam untuk "+g.CREW[m.staff].name,["Mutasi kas"],"")
-				g.record(g.CREW[m.staff].name+" menerima bonusnya tanpa menatapmu.")
-			else:
-				if index==2 and g.hired(m.staff):
-					error=g.dismiss(m.staff)
-					if error!="": return error
-				if g.roll(100)<50:
-					expose(g,"Keterangan "+g.CREW[m.staff].name)
-					g.record(g.CREW[m.staff].name+" pergi ke Komisi Integritas.")
-				else: g.record(g.CREW[m.staff].name+" tidak membicarakannya lagi.")
-		"vendor":
-			var seller=g.Shop.SHOPS[m.shop].name
-			if index==0:
-				error=pay(g,seller,m.amount,"Uang diam")
-				if error!="": return error
-				trace(g,"Uang diam untuk "+seller,["Mutasi kas"],"",true)
-				g.record(seller+" menyimpan notanya lagi.")
-			else:
-				g.Shop.account(g,m.shop).nota=0
-				if g.roll(100)<40:
-					trace(g,"Nota dilebihkan",["Nota "+seller])
-					expose(g,"Keterangan "+seller)
-					g.record(seller+" menyerahkan notanya ke Komisi Integritas.")
-				else: g.record(seller+" hanya menggertak.")
 		"claim":
 			if d.inside.ring.has(m.who):
 				error=settle(g,m,index)
@@ -475,9 +436,8 @@ static func settle(g,m:Dictionary,index:int) -> String:
 		tie.next=g.d.day+25
 		g.bond(m.who,8,"Permintaannya dipenuhi")
 		if m.kind=="clean":
-			for item in g.d.inside.traces: if item.who==m.who and item.proof.size()>0: item.proof.pop_back()
-			g.d.inside.traces=g.d.inside.traces.filter(func(item): return not item.proof.is_empty())
-			g.record("Sebagian jejak yang menyebut %s hilang."%who)
+			g.Bureau.calm(g,10)
+			g.record("Namanya bersih, dan namamu ikut terbawa. Risiko inspeksi turun.")
 		else:
 			g.d.integrity=clampi(g.d.integrity+2,0,100)
 			g.record("Alatnya sampai di puskesmas. %s menganggap utangmu lunas."%who)
@@ -532,7 +492,7 @@ static func fight(g,m:Dictionary,index:int) -> String:
 			g.record("%s tetap di pihakmu. %s mencatatnya."%[name_of(m.who),boss])
 		else:
 			drop(g,m.who)
-			for item in s.traces: if item.who==m.who and not item.proof.has("Berkas dari "+boss): item.proof.append("Berkas dari "+boss); break
+			g.Bureau.raise(g,8)
 			g.record("%s kini bekerja untuk %s."%[name_of(m.who),boss])
 	elif m.kind=="file":
 		if index==0:
@@ -542,11 +502,10 @@ static func fight(g,m:Dictionary,index:int) -> String:
 				g.d.rep=mini(100,g.d.rep+2)
 				g.record("Lina lebih tertarik pada buku %s. Ia diam untuk sementara. Reputasi +2."%boss)
 				return ""
-		if s.traces.is_empty(): g.record("Berkasnya kosong. Tidak ada jejakmu yang tersisa.")
+		if g.Bureau.safe(g): g.record("Komisi menerima berkas %s, lalu menaruhnya di tumpukan paling bawah."%boss)
 		else:
-			s.traces[-1].proof.append("Berkas dari "+boss)
-			s.traces[-1].light=false
-			g.record("Berkas %s sampai ke Komisi Integritas."%boss)
+			g.Bureau.raise(g,12)
+			g.record("Berkas %s sampai ke Komisi Integritas. Risiko inspeksi naik."%boss)
 	else:
 		if index==0:
 			var error=pay(g,boss,m.amount,"Iuran arisan" if foe=="hendra" else "Uang damai")
@@ -586,53 +545,12 @@ static func drop(g,id:String):
 
 static func betray(g,id:String):
 	drop(g,id)
-	for item in g.d.inside.traces: if item.who==id: item.proof.append("Kesaksian "+name_of(id))
 	expose(g)
 	mail(g,{"type":"betray","who":id})
 	g.record("%s bicara kepada Komisi Integritas."%name_of(id))
 
-# Hidden traces become violations, and the hunt begins.
-static func expose(g,extra=""):
-	var list=g.d.inside.traces
-	g.d.inside.traces=[]
-	if extra!="" and not list.is_empty(): list[-1].proof.append(extra)
-	for item in list:
-		g.violate(item.proof,2,item.act,item.light)
-		g.d.violations[-1].who=item.who
-
-# ---- Covering up
-static func witness(proof:String) -> bool:
-	return ["Keterangan","Kesaksian","Laporan","Protes","Keluhan","Percakapan"].any(func(word): return proof.begins_with(word))
-
-static func open_items(g) -> Array: return g.d.inside.traces+(g.d.violations if g.d.case.is_empty() else [])
-
-static func cover_cost(g,how:int) -> int: return [COVER[g.d.tier],COVER[g.d.tier]*2,0][how]
-const COVER_ODDS=[85,70,45]
-
-# how: 0 tidy the books, 1 persuade a witness, 2 pressure a witness.
-static func cover(g,item:Dictionary,how:int) -> String:
-	var found=item.proof.filter(func(proof): return witness(proof)==(how>0))
-	if found.is_empty(): return "Tidak ada jejak seperti itu."
-	if spare(g)<cover_cost(g,how): return "Perlu %s kas bebas."%g.money(cover_cost(g,how))
-	if not g.spend(1,0): return g.why(1,0)
-	g.move(g.BUSINESS,["Juru buku","Saksi",""][how],cover_cost(g,how),["Jasa pembukuan","Uang tutup mulut",""][how])
-	g.d.integrity=clampi(g.d.integrity-[5,8,15][how],0,100)
-	if g.roll(100)<COVER_ODDS[how]:
-		for proof in (found if how==0 else found.slice(0,1)): item.proof.erase(proof)
-		g.record("%s tidak bisa dipakai lagi sebagai bukti."%(", ".join(found) if how==0 else found[0]))
-	elif how==0 and (item.proof.size()<2 or stage(g)<2): g.record("Juru bukunya ragu. Uangmu hangus, buktinya tetap ada.")
-	elif how==0:
-		item.proof.append("Nota palsu")
-		item.light=false
-		g.record("Notanya tidak rapi. Sekarang ada bukti baru: nota palsu.")
-	elif how==1: g.record("Saksi menolak uangmu.")
-	else:
-		item.proof.append("Laporan ancaman")
-		item.light=false
-		expose(g)
-		g.record("Saksi melaporkan ancamanmu. Penyelidikan dimulai.")
-	g.d.inside.traces=g.d.inside.traces.filter(func(entry): return not entry.proof.is_empty())
-	return ""
+# Somebody talks. It only matters when there is enough to talk about.
+static func expose(g): g.Bureau.raise(g,20)
 
 # ---- Every morning
 static func tick(g):
@@ -642,7 +560,7 @@ static func tick(g):
 		if d.day<=m.until or not m in s.mail: continue
 		# Silence is an answer too: the last one, except that nobody is fired.
 		var last=letter(g,m)[2].size()-1
-		answer(g,m,1 if m.type=="staff" else last)
+		answer(g,m,last)
 		s.mail.erase(m)
 	for id in s.ring.keys():
 		var tie=s.ring.get(id)
@@ -652,7 +570,7 @@ static func tick(g):
 			if d.fund>=NEPHEW[d.tier]: g.move(g.BUSINESS,"Titipan "+name_of(id),NEPHEW[d.tier],"Gaji titipan")
 			else: g.bond(id,-15,"Titipannya tidak digaji")
 		if d.day<tie.next or waits(g,"claim") or not d.case.is_empty(): continue
-		var known=s.traces.filter(func(item): return item.who==id and not item.light).size()
+		var known=s.traces.filter(func(item): return item.who==id and not item.light and d.day-item.day<60).size()
 		if tie.owed>0:
 			var kinds=nature(id).asks.filter(func(ask): return ask!="nephew" or not tie.nephew)
 			var kind=kinds[g.roll(kinds.size())]
@@ -667,80 +585,12 @@ static func tick(g):
 			due.reverse()
 			s.grief=d.day+15
 			mail(g,{"type":"harm","index":due[0],"list":due})
-	s.traces=s.traces.filter(func(item): return d.day-item.day<60)
+	s.traces=s.traces.filter(func(item): return d.day-item.day<120)
 	for id in s.jailed.keys():
 		if d.day<s.jailed[id]: continue
 		s.jailed.erase(id)
 		g.record("%s bebas dan kembali ke mejanya."%name_of(id))
-	if not d.crew.is_empty() and s.traces.size()>=3 and d.day>=s.staff and g.roll(100)<8:
-		s.staff=d.day+30
-		var member=d.crew[g.roll(d.crew.size())].id
-		mail(g,{"type":"staff","staff":member,"amount":g.CREW[member].wage})
 	strike(g)
-	press_on(g)
-	hunt(g)
-
-# Suspicion has steps, and every step costs something.
-static func press_on(g):
-	var d=g.d
-	var s=d.inside
-	if d.audit>0 or not d.case.is_empty(): return
-	var step=stage(g)
-	if heat(g)<20: s.stage=0
-	elif step>s.stage:
-		s.stage=step
-		if step<3:
-			g.known("nadia" if step==1 else "dimas")
-			mail(g,{"type":"stage","level":step})
-		elif not s.confessed:
-			g.known("ratih")
-			mail(g,{"type":"plea","amount":maxi(CLAIM[d.tier],roundi(d.fund*.12/1000)*1000)})
-			return
-	if step>=1 and posmod(hash([d.seed,d.day,"saksi"]),100)<8:
-		for item in s.traces:
-			if item.light or item.proof.has("Keterangan saksi"): continue
-			item.proof.append("Keterangan saksi")
-			g.record("Seorang saksi mulai bicara tentang “%s”."%item.act.get_slice(",",0).to_lower())
-			break
-	if s.traces.is_empty() or g.roll(1000)>=found(g): return
-	expose(g)
-	if step==3:
-		# No gossip, no warning.
-		d.audit=d.day+1
-		s.told=2
-		s.mail=s.mail.filter(func(m): return m.type!="plea")
-
-# Gossip first, then the press, then a summons or a raid.
-static func hunt(g):
-	var d=g.d
-	var s=d.inside
-	if d.audit==0 or not d.case.is_empty() or s.chase==0 or g.Election.protected(g): return
-	var span=float(d.audit-s.chase)
-	if s.told<1 and d.day>=s.chase+ceili(span/3):
-		s.told=1
-		d.rep=maxi(0,d.rep-2)
-		mail(g,{"type":"gossip"})
-	if s.told<2 and d.day>=s.chase+ceili(span*2/3):
-		s.told=2
-		g.known("lina")
-		mail(g,{"type":"press","amount":CLAIM[d.tier]*2})
-
-const RAID=6
-# The case file. With enough on the table they come without an appointment.
-static func summons(g) -> Dictionary:
-	var d=g.d
-	var s=d.inside
-	var file={"stage":"exam","items":d.violations}
-	if proofs(d.violations.filter(func(item): return not item.get("light",false)))>=RAID:
-		file.raid=true
-		for item in s.traces: file.items.append(item)
-		s.traces=[]
-		# What they carry out of the office only settles the serious things.
-		for item in file.items: if item.proof.size()>0 and not item.get("light",false): item.proof.append("Barang sitaan")
-	s.chase=0
-	s.told=0
-	s.mail=s.mail.filter(func(m): return not m.type in ["gossip","press"])
-	return file
 
 const HELD=60
 static func jail(g,id:String):
@@ -755,7 +605,6 @@ static func blow_whistle(g):
 	var d=g.d
 	for id in d.inside.ring.keys(): jail(g,id)
 	d.inside.whistle=true
-	d.inside.traces=[]
 	for item in d.case.items: item.light=true
 	if d.case.items.is_empty(): d.case.items.append({"day":d.day,"act":"Mengatur tender","proof":[],"light":true})
 	g.bond("ratih",20,"Menjadi saksi pelapor")

@@ -1,4 +1,4 @@
-# ORANG DALAM • Prototipe 3D 0.41
+# ORANG DALAM • Prototipe 3D 0.46
 
 ## Mulai bermain di Mac
 
@@ -13,7 +13,50 @@ WASD atau tombol panah untuk jalan. Shift untuk lari. E berinteraksi, P membuka 
 
 Kerja di Warung Ibu, lalu di Cetak Rani. Daftarkan usaha dengan setoran Rp500.000. Buka situs BizMarket, pilih paket ATK dan bandingkan supplier. Perhatikan kas minimum serta kualitas. Biaya pengajuan hangus saat kalah. Setelah menang, tanda tangani kontrak, belanja kebutuhan, kirim barang, lalu tunggu tiga hari dengan tidur di rumah. Pantau transaksi di Bank. Saat sudah memiliki reputasi 10 dan satu proyek lunas, coba Balai Kota. Harga lebih rendah meningkatkan skor tetapi mengurangi laba.
 
-Tujuan akhir ialah kekayaan bersih Rp1 miliar. Risiko pemberian ilegal tersimpan lintas hari. Dua putusan berat mengakhiri karier. Simulasi fiktif untuk hiburan.
+Tujuan pertama ialah kekayaan bersih Rp1 miliar, tujuan akhirnya Rp1 triliun. Korupsi kecil aman; di atas Rp1 miliar risiko inspeksi mulai naik. Dua putusan bersalah mengakhiri karier. Simulasi fiktif untuk hiburan.
+
+## Baru di 0.46
+
+- **Pesan mengikuti apa yang benar-benar kamu kerjakan dan punya.** Karto baru bicara soal retak kalau kamu pernah mengerjakan bangunan, Ibu baru menemukan uang di bawah kasur kalau uangmu memang banyak, dan Slamet baru membahas pekerjanya kalau kamu punya staf.
+- **Keluhan barang rusak datang dari klien yang benar.** Proyek swasta dikeluhkan kliennya sendiri, bukan warga atau dinas. Pesannya juga menyebut penyebabnya, misalnya barang rekondisi yang dikirim sebagai barang baru.
+- **Masalah proyek sesuai jenisnya.** Tidak ada lagi stok habis atau hujan pada pembuatan situs web.
+- Orang yang usahanya sudah tutup tidak lagi menulis soal tokonya. Pesan lama yang tidak cocok ditarik saat permainan dimuat.
+
+## Baru di 0.45
+
+- **Pesan tidak lagi menyebut barang yang tidak kamu punya.** Keluhan tetangga soal "mesin bengkelmu" diganti menjadi soal kurir di depan kantor, dan hanya datang kalau kamu menyewa atau memiliki kantor. Pesan yang sudah telanjur masuk ditarik saat permainan dimuat.
+- Beberapa kalimat lain yang menyebut bengkel atau kantormu ikut dibetulkan.
+
+## Baru di 0.44
+
+- **Amplop diserahkan di dalam rumah.** Di gerbang, pemilik rumah membukakan pagar. Masuk, temui orangnya di ruang tamu, lalu serahkan. Setelah itu pamit dan keluar lewat gerbang.
+- **Pejabat tinggal di rumah sungguhan.** Tidak ada lagi rumah di apotek, bengkel, atau toko. Semua penerima suap kini punya rumah dua lantai dengan pagar, taman, balkon, dan papan nama keluarga. Kepala dinas, jaksa, hakim, dan pengusaha besar rumahnya lebih mewah.
+- **Isi ruang tamu mengikuti penghuninya:** lemari piala, akuarium, dan brankas yang tidak tertutup rapat, atau rak buku dan meja kerja.
+- Alamat beberapa orang pindah. Properti yang sudah kamu miliki tidak pernah dipakai sebagai rumah mereka.
+- Kode: `residence.gd`, `villa` di `kampung.gd`. Tes: `game/tests/errand.gd`.
+
+## Baru di 0.43
+
+- **Cerita pembuka untuk karier baru, sekitar satu menit.** Sepuluh tahun lalu di percetakan Bapak, pengumuman tender di Balai Kota, celah pintu, percetakan yang disita, lalu warung Ibu hari ini. Di adegan pertama kamu sendiri yang membawakan map tender ke Bapak. Spasi melanjutkan, Esc melewati.
+- **Pertanyaan Ibu:** “Kalau sudah besar nanti, kamu mau jadi seperti apa?” Ada tiga jawaban, dan masing-masing mengubah awal karier sedikit: integritas +5, Surya menghubungi lebih cepat, atau bekal Rp250.000.
+- **Jawabannya diingat.** Ia muncul lagi saat suap pertama, saat perkaramu di jaksa atau hakim, dan di akhir cerita.
+- **Adegan amplop terulang** pada suap pertama: pintu yang sama, tetapi kali ini kamu yang memegang amplopnya.
+- Karier lama tidak berubah dan tidak melihat adegan ini.
+- **Pesan di layar lebih kecil dan hilang sendiri:** pesan hijau di atas setelah 3 sampai 7 detik, petunjuk di kiri bawah setelah 14 detik. Pesan lama tetap ada di Bank > Catatan kejadian.
+- Kode: `opening.gd`, `puppet.gd`. Tes: `game/tests/opening.gd`.
+
+## Baru di 0.42
+
+- **Dua angka di layar: Total korupsi dan Risiko inspeksi.** Total adalah laba dari proyek yang dimenangkan atau dijalankan lewat suap. Selama yang belum ditutup di bawah Rp1 miliar, risikonya 0. Di atas itu, makin besar nilainya makin cepat naik. Berhenti main kotor 20 hari membuatnya turun.
+- **Inspektur bisa didatangi.** Di 50% kamu tahu namanya, di 100% inspeksi dimulai. Bawa uang ke rumahnya: kalau diterima, inspeksi batal dan semua perbuatan lama ditutup. Gatot mudah, Darto ragu-ragu, Nurul tidak bisa dibeli. Wataknya bisa dicari tahu dulu. Di atas Rp100 miliar hanya ketuanya, Harsono, yang bisa menghentikan.
+- **Jaksa dan hakim.** Inspeksi yang tidak selesai naik ke jaksa, lalu sidang. Keduanya bisa didatangi, dan masing-masing ada yang jujur. Bisa juga menyewa pengacara. Kalau bebas, perkara lama selesai dan usaha jalan terus. Kalau bersalah: denda 40%, reputasi −35, tender pemerintah ditutup 30 hari. Putusan bersalah kedua mengakhiri karier.
+- **Saksi, merapikan pembukuan, dan nota palsu dihapus.**
+- **Suap kini menguntungkan:** kalau berhasil, nilai kontrak dinaikkan diam-diam 10% atau 25%.
+- **Proyek sampai Rp500 miliar:** tingkat Kontraktor nasional (Rp20 miliar) dan Konglomerat (Rp500 miliar), dengan rumah sakit, stadion, dan lampu jalan tol. Rp1 miliar menjadi tonggak, akhir barunya Rp1 triliun.
+- Kontrak yang tidak bisa diselesaikan selalu bisa dibatalkan. Uang muka yang sudah terpakai menjadi tunggakan.
+- Simpanan lama tetap bisa dipakai. Putusan dan pemeriksaan dari aturan lama dihapus.
+- Keseimbangan: 300 karier simulasi. Rp1 miliar tercapai sekitar hari 190 dengan jalur bersih dan hari 160 dengan suap. Yang tidak pernah mengurus inspektur, jaksa, dan hakim hampir selalu berakhir di putusan kedua.
+- Kode: `bureau.gd`. Tes: `game/tests/bureau.gd`.
 
 ## Baru di 0.41
 

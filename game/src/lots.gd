@@ -11,7 +11,7 @@ const USES={
 	"laundry":{"name":"Laundry","note":"cukup stabil","rent":.023,"setup":.1,"luck":.2,"kinds":["ruko"]},
 	"kafe":{"name":"Kafe","note":"ramai atau sepi","rent":.028,"setup":.12,"luck":.7,"kinds":["ruko"]}
 }
-const LIMIT=[2,6,15]
+const LIMIT=[2,6,15,25,40]
 const LEASE=.009
 const RESALE=.95
 const AREA={"Pusat Kota":1.35,"Pasar Baru":1.25,"Pasar Lama":1.15,"Arunika Selatan":.85,"Kawasan Industri":.75}

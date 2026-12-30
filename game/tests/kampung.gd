@@ -115,17 +115,12 @@ func run():
 			check(scene.office.target==i,"desk %d of %d"%[i,count])
 		scene.exit_office()
 
-	# The law: light offences are punished, only grave ones end a career.
-	for sample in [[true,3,0,"",3],[false,2,2,"Harga Sebuah Keputusan",7]]:
+	# The law: a confession is punished, only rulings of guilt end a career.
+	for sample in [[true,3,0,"",7],[false,2,2,"Harga Sebuah Keputusan",30]]:
 		var g=Career.new(); g.d.rep=80
 		for round in sample[1]:
-			g.violate(["A","B"],1,"Uji",sample[0]); g.d.hour=7
-			g.d.audit=0; g.d.case={"stage":"ruling","items":g.d.violations,"due":g.d.day,"reply":1}; g.d.violations=[]; g.verdict()
-			check(g.d.ban==g.d.day+sample[4],"days closed")
+			g.d.case={"stage":"sidang","items":[],"reply":1}; g.Bureau.punish(g,sample[0]); check(g.d.ban==g.d.day+sample[4],"days closed")
 		check(g.d.cases==sample[2] and g.d.end==sample[3] and g.d.verdicts.size()==sample[1] and g.d.rep<80,"law %s"%[sample])
-	var mixed=Career.new(); mixed.violate(["A","B"],1,"ringan",true); mixed.violate(["A"],1,"berat")
-	mixed.d.case={"stage":"ruling","items":mixed.d.violations,"reply":1}; mixed.verdict(); check(mixed.d.cases==0,"a grave act without proof does not count")
-	mixed.d.case={"stage":"exam","items":[{"day":1,"proof":["A"],"act":"x","light":false}],"reply":2}; mixed.verdict(true); check(mixed.d.cases==1,"confessed")
 	# Every illegal choice is marked and asks once more.
 	for id in Career.News.EVENTS:
 		var choices=Career.News.EVENTS[id].choices

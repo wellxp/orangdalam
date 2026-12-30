@@ -3,6 +3,16 @@ extends RefCounted
 
 const FIELDS={"barang":"Pengadaan barang","teknologi":"Teknologi","jasa":"Jasa","bangunan":"Bangunan"}
 const RISKS={"stock":"stok habis","discount":"barang murah","rain":"hujan","spec":"perubahan spesifikasi","sick":"pekerja sakit","permit":"izin terlambat"}
+# Work that has goods to run out of, a delivery that can get wet, or a site that
+# needs a permit. Anything can be changed on the way, and anybody can fall ill.
+const SUITS={
+	"stock":["atk","seragam","furnitur","olahraga","percetakan","laptop","printer","cctv","jaringan","taman","penerangan","gedung","renovasi"],
+	"discount":["atk","seragam","furnitur","olahraga","percetakan","laptop","printer","cctv","jaringan","taman","penerangan","gedung","renovasi"],
+	"rain":["atk","seragam","furnitur","olahraga","percetakan","laptop","printer","cctv","jaringan","katering","logistik","taman","penerangan","gedung","renovasi"],
+	"permit":["cctv","jaringan","kebersihan","keamanan","taman","penerangan","gedung","renovasi"]
+}
+static func suits(risk:String,job:String) -> bool: return not SUITS.has(risk) or job in SUITS[risk]
+
 # ratio: cost at quality 95 against the limit. need: added to the quality
 # requirement. work: days between delivery and inspection. xp: finished
 # projects in the same field before the tender opens. chance: event percentage.
@@ -46,6 +56,13 @@ const FIRMS={
 	"PT Bersih Sentosa":{"field":"jasa","skill":-1,"cash":150000000,"cap":1},
 	"PT Graha Mandiri":{"field":"bangunan","skill":2,"cash":1800000000,"cap":3}
 }
+
+# The same trades, for the whole country.
+const LARGE={"renovasi":["Renovasi rumah sakit","Pembangunan rumah sakit"],"gedung":["Gedung pemerintahan","Stadion kota"],"penerangan":["Lampu jalan provinsi","Lampu jalan tol"],"taman":["Kawasan taman kota","Kawasan olahraga kota"],"jaringan":["Jaringan provinsi","Pusat data nasional"]}
+static func title(kind:String,base:int) -> String:
+	if base<=2000000000: return JOBS[kind].title
+	var step=0 if base<=20000000000 else 1
+	return LARGE[kind][step] if LARGE.has(kind) else JOBS[kind].title+[" provinsi"," nasional"][step]
 
 static func kinds(public_job:bool) -> Array:
 	return JOBS.keys().filter(func(kind): return not kind in (PRIVATE_ONLY if public_job else PUBLIC_ONLY))

@@ -57,11 +57,11 @@ func run():
 		met[Contact.speaker(g,offered(g,false,"atk"))]=true
 	check(met.size()==6,"six private buyers, met %s"%[met.keys()])
 	# The money goes to that person, in the book and in the traces.
-	var g=firm(); var q=offered(g,true,"taman"); var fund=g.d.fund
-	check(g.decide(2,1,"burhan")=="" and g.d.fund==fund-Contact.cost(roundi(q.price*.05/1000)*1000,"burhan"),"a head costs more")
+	var g=firm(); var q=offered(g,true,"taman"); var fund=g.d.fund; var asked=q.price
+	check(g.decide(2,1,"burhan")=="" and g.d.fund==fund-Contact.cost(roundi(asked*.05/1000)*1000,"burhan"),"a head costs more")
 	check(g.d.ledger.rows[-1][3]=="Burhan" and g.d.inside.traces[-1].who=="burhan" and g.audit_book()=="","in the book")
 	check(g.d.people.burhan.paid==1 and g.relation("burhan")==16,"he remembers")
-	check(g.favour(2,"burhan")>g.favour(2,"bayu") and g.exposure(1,"burhan")>g.exposure(1,"bayu"),"price and risk")
+	check(g.favour(2,"burhan")>g.favour(2,"bayu"),"price")
 	# Honest people sometimes hand it back: no money lost, a report made.
 	var back=0
 	for s in 300:
@@ -99,7 +99,7 @@ func run():
 	click("Sutarjo"); check(heading()=="Beri uang ke Sutarjo","amounts for the head"); click("Rp")
 	check(g.d.errand.who=="sutarjo" and heading()=="Antar amplop","carried to his home")
 	scene.close(); g.d.hour=20; scene.travel(102)
-	check(heading().begins_with("Sutarjo"),"at his door"); click("Serahkan"); check(g.d.people.sutarjo.paid==1,"handed over")
+	check(heading()=="Rumah Sutarjo","at his door"); click("Masuk ke rumah"); scene.converse(0); check(heading().begins_with("Sutarjo"),"in his living room"); click("Serahkan"); check(g.d.people.sutarjo.paid==1,"handed over")
 	g=firm(); offered(g,false,"atk"); scene.adopt(g); scene.project(); click("Beri uang")
 	check(heading()=="Beri uang ke "+People[Contact.speaker(g,g.d.project)].name,"a private client has one buyer")
 	print("Contact: ",count," checks, ",failures," failures")

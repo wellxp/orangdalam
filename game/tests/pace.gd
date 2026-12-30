@@ -75,7 +75,7 @@ func patron():
 			while find(g,"tagih")==null: g.sleep_day()
 			var before=g.d.fund
 			check(Insider.answer(g,find(g,"tagih"),2)=="","no money, round %d"%round)
-			if round==2: check(g.d.fund>=before/2 and g.d.fund<before and g.d.patron.debt==0 and g.d.audit>0 and g.audit_book()=="","he takes at most half and opens the book")
+			if round==2: check(g.d.fund>=before/2 and g.d.fund<before and g.d.patron.debt==0 and g.d.patron.read and g.audit_book()=="","he takes at most half and opens the book")
 	# His arrest brings the notebook to light, for those who are in it.
 	for taken in [0,1]:
 		g=firm(1); g.d.patron.taken=taken; g.d.patron.asked=[0,1,2]; g.d.story.told.kabar=0; g.sleep_day()
@@ -83,10 +83,7 @@ func patron():
 	g=firm(1); g.d.patron.merge({"debt":5000000,"due":21,"taken":1},true); g.d.story.told.kabar=0; g.sleep_day()
 	check(find(g,"tagih")!=null and not Career.Errand.by_hand(find(g,"tagih")) and Insider.answer(g,find(g,"tagih"),0)=="","the debt survives his arrest")
 	g=firm(); g.sleep_day(); var rep=g.d.integrity; Insider.answer(g,find(g,"modal"),1); check(g.d.integrity==rep+3 and g.d.patron.taken==0,"refusal")
-	# A small firm is watched less; an arranged tender pays up front.
-	var small=firm(0); var large=firm(2)
-	for one in [small,large]: for i in 4: Insider.trace(one,"x%d"%i,["A","B"])
-	check(Insider.danger(small)<Insider.danger(large),"attention grows with size")
+	# An arranged tender pays up front.
 	g=firm(1); g.d.fund=6000000; g.d.inside.ring.bayu={"owed":0,"next":99,"nephew":false,"wage":0}; g.known("bayu").rel=80
 	var plain=g.contract(true,1.0,"taman")
 	check(Insider.use(g,"markup",g.published(true,1.0,"taman"))=="","arranged")
@@ -167,38 +164,6 @@ func endings():
 	check(book.finish(g,"X") and not book.finish(g,"X") and book.best==20,"endings counted")
 	for id in book.LIST: book.earned(g,id)
 
-# Nobody is examined before the first warning, whatever kind of bribe it was.
-func warned():
-	for seed in 25:
-		var g=firm(); g.d.seed=seed; g.d.patron.asked=[0,1,2]
-		for i in 2:
-			g.d.project={"stage":"offer","title":"x","no":"P%d"%i,"price":4000000,"base":4000000,"gov":false,"quality":95,"cost":0,"dp":0,"fee":0,"kind":"atk","profit":1000000,"rivals":g.rivals(false,4000000,"atk"),"roll":2,"bond":0}
-			check(g.decide(2,1)=="" and g.d.audit==0 and g.d.inside.traces.size()==i+1,"a trace, not a summons"); g.d.project={}
-		check(Insider.stage(g)==0 and Insider.found(g)==0,"two bribes stay unnoticed (%d)"%Insider.heat(g))
-		for day in 20: g.sleep_day()
-		check(g.d.case.is_empty() and g.d.audit==0,"no examination after two")
-	var caught=0
-	for seed in 25:
-		var g=firm(); g.d.seed=seed; g.d.patron.asked=[0,1,2]; var notice=false
-		for day in 60:
-			if day%2==0: Insider.trace(g,"Memberi uang",["Mutasi kas","Keterangan saksi","Catatan Surya"],"surya")
-			g.sleep_day(); notice=notice or find(g,"stage")!=null
-			if g.d.audit>0 or not g.d.case.is_empty(): caught+=1; check(notice,"warned first %d"%seed); break
-	check(caught==25,"but it does not last (%d of 25)"%caught)
-
-# An examiner can be bought, also during a search and by a small firm.
-func bought():
-	for raid in [false,true]:
-		var freed=0; var fee=0
-		for seed in 200:
-			var g=firm(); g.d.seed=seed; g.d.case={"stage":"exam","raid":raid,"items":[{"day":1,"proof":["A","B"],"act":"x","light":false}]}
-			fee=g.hush(2); var fund=g.d.fund
-			if fee>fund: check(false,"affordable"); break
-			check(g.bribe_examiner(2)=="" and g.d.fund==fund-fee and g.audit_book()=="","paid")
-			if g.d.case.is_empty() and g.d.cases==0: freed+=1
-			else: check(g.d.cases==1,"or judged at once")
-		check(absf(freed/2.0-(60 if raid else 80))<9,"let go %d of 200, raid %s, fee %d"%[freed,raid,fee])
-
 # The price of an offer: typed, clicked, remembered.
 func money():
 	scene=load("res://Main.tscn").instantiate(); scene.test_mode=true; root.add_child(scene); await process_frame
@@ -257,14 +222,13 @@ func pages():
 		if g.bid(g.estimate(job,job.base,95))=="": g.decide(0)
 		if g.d.project.get("stage","")=="lost": break
 	scene.adopt(g); scene.project(); check("poin dari" in texts(),"near miss on the page"); await fits("lost")
-	g=firm(2); scene.adopt(g); scene.business(); await fits("business"); click("Berhenti di sini"); await fits("stop"); click("Ya, cukup"); check(heading()==Career.ENOUGH and "1 dari 10" in texts(),"ending page"); await fits("ending")
+	g=firm(2); scene.adopt(g); scene.business(); await fits("business"); click("Berhenti di sini"); await fits("stop"); click("Ya, cukup"); check(heading()==Career.ENOUGH and "1 dari 11" in texts(),"ending page"); await fits("ending")
 	click("Prestasi dan"); await fits("trophies"); check("???" in texts(),"endings stay a secret"); click("Kembali"); click("Lanjut bermain"); check(scene.d.end=="","play on")
 	scene.menu(); await fits("menu")
-	g=firm(); g.d.case={"stage":"exam","raid":true,"items":[{"day":1,"proof":["A","B"],"act":"x","light":false}]}; scene.adopt(g); scene.examination(); await fits("raid"); click("Suap petugas supaya"); check("dua kali lipat" in texts(),"terms of a raid"); await fits("raid bribe"); click("Rp"); check(scene.d.errand.get("kind","")=="exam","carried to the examiner"); scene.close()
 	g=firm(1); g.sleep_day(); scene.adopt(g); scene.letter(); check("Ambil uangnya" in texts() and "ringan" in texts() and not "berat" in texts(),"offer page"); await fits("offer")
 
 func run():
-	patron(); warned(); bought(); nearly(); town(); steps(); endings(); await money(); await pages()
+	patron(); nearly(); town(); steps(); endings(); await money(); await pages()
 	print(checks," pace checks, ",errors," failures")
 	quit(1 if errors else 0)
 func _initialize(): run.call_deferred()

@@ -141,9 +141,9 @@ func run():
 		for event in Career.EVENTS:
 			g2.d.project.event=event; scene.incident(); await readable(event)
 		g2.d.project={}
-		g2.violate(["Mutasi kas","Keterangan saksi","Catatan Surya"],0); g2.d.case={"stage":"exam","items":g2.d.violations}
+		g2.d.bureau.total=4000000000; g2.Bureau.begin(g2)
 		scene.examination(); await readable("examination")
-		g2.d.case={}; g2.d.violations=[]; g2.d.audit=0
+		g2.d.case={}; g2.d.bureau=g2.Bureau.fresh()
 		for beat in Career.Story.BEATS:
 			scene.d.story.told={}
 			for other in Career.Story.BEATS:

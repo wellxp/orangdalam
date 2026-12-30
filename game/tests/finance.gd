@@ -96,9 +96,9 @@ func run():
 		check(Story.choose(g,beat,0)!="" and g.d.fund==25250000,"borrowed money is not a gift")
 		g.repay(); g.d.fund+=2000000; check(Story.choose(g,beat,0)=="" and g.d.fund==1000000,"own money is")
 	# T12: one ending, in order.
-	g=firm(20,80,1500000000); g.violate(["A","B"],1); g.d.cases=1
-	rest(g,6); check(g.d.end=="","open case delays the ending")
-	g.reply(1); rest(g,2); check(g.d.end=="Harga Sebuah Keputusan","legal ending first")
+	g=firm(20,80,1500000000); g.d.bureau.total=1000000000; g.Bureau.begin(g); g.d.cases=1
+	g.sleep_day(); check(g.d.end=="","open case delays the ending")
+	g.Bureau.punish(g,false); check(g.d.end=="Harga Sebuah Keputusan","legal ending first")
 	g=firm(20,80,1500000000); g.sleep_day()
 	check(g.d.end=="Miliarder Arunika","wealth ending")
 	g.proceed(); g.sleep_day(); check(g.d.end=="" and g.d.crowned,"play continues")
@@ -126,7 +126,7 @@ func run():
 	check(heading()=="Mulai Lagi","ending page"); await fits("ending")
 	click("Buka lembaran"); check(scene.d.end=="" and "usaha baru" in scene.goal()[1],"starts again")
 	scene.business(); check(heading()=="Buka Usaha","registration page")
-	scene.d.end="Miliarder Arunika"; scene.ending(); await fits("rich"); click("Lanjut bermain")
+	scene.d.end="Miliarder Arunika"; scene.ending(); await fits("rich"); click("Lanjut mengejar")
 	check(scene.d.end=="" and not scene.overlay.visible,"continue button")
 	print(checks," finance checks, ",errors," failures")
 	quit(1 if errors else 0)

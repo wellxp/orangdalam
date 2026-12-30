@@ -41,12 +41,8 @@ func run():
 		g.decide(n)
 		check(g.d.project.stage=="lost","false promise")
 		check(g.decide(n)!="" and g.d.fund==(440000 if n==2 else 490000),"once")
-		g.d.inside.traces=[]; g.violate(["Mutasi kas"],1)
 		for day in 9: g.sleep_day()
-		check(g.d.cases==0 and g.d.case.stage=="exam" and g.barrier()!="","examination opens")
-		check(g.reply(0)=="","reply")
-		for day in 2: g.sleep_day()
-		check(g.d.cases==0 and g.d.case.is_empty(),"one proof is not enough")
+		check(g.d.cases==0 and g.d.case.is_empty() and g.Bureau.risk(g)==0,"nobody comes for so little")
 	g.d=initial.duplicate(true)
 	for i in range(120):
 		if g.d.day<g.d.retry: g.sleep_day()

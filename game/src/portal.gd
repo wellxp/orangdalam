@@ -14,6 +14,7 @@ const CLIENTS=["PT Arunika","Hotel Trunojoyo","Koperasi Karya","Klinik Gunawarma
 const PAST=8
 
 static func short(value:int) -> String:
+	if value>=1000000000000: return ("%.1f T"%(value/1e12)).replace(".",",").replace(",0 "," ")
 	if value>=1000000000: return ("%.1f M"%(value/1e9)).replace(".",",").replace(",0 "," ")
 	if value>=1000000: return ("%.1f jt"%(value/1e6)).replace(".",",").replace(",0 "," ")
 	return "%d rb"%roundi(value/1000.0)
@@ -39,6 +40,7 @@ static func rows(game,gov:bool,pool:Array=[]) -> Array:
 		var job=game.published(gov,1.0,kind)
 		row.merge({"state":"open","stage":"Pengumuman","value":job.base,"note":"%d pesaing  •  tutup pukul 23.00"%job.rivals.size(),"lock":game.entry_lock(kind)})
 		if row.lock!="": row.stage="Terkunci"
+		if job.title!=Catalog.JOBS[kind].title: row.name=job.title
 		list.append(row)
 	for q in game.active():
 		if q.gov!=gov: continue

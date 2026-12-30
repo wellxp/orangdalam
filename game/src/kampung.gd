@@ -195,6 +195,85 @@ func house(w:float,d:float,luck:RandomNumberGenerator) -> ArrayMesh:
 	roofing=[0,0,1,0,1][absi(hash([w,rooms]))%5]
 	return close()
 
+# A residence of two floors: fence and gate on the street, a front garden, a
+# porch on columns, a balcony above it. The gate and the door are in the middle.
+func villa(w:float,d:float,grand:bool,flag:bool,luck:RandomNumberGenerator) -> ArrayMesh:
+	open()
+	var wall=Color(["f6efdf","efe6d2","f3e4cc","e6ebe6"][luck.randi_range(0,3)])
+	var white=Color("fbf8ef")
+	var iron=Color("23292e")
+	var gold=Color("d8a93a")
+	var yard=clampf(d*.34,1.35,3.1)
+	var bw=w-.5
+	var bd=d-yard-.2
+	var mid=-yard-bd*.5
+	var h=5.7
+	box(Vector3(0,0,-d*.5),Vector3(w,.12,d),Color("b9b2a3"))
+	for side in [-1,1]: box(Vector3(side*(w*.25+.42),.12,-yard*.5-.08),Vector3(w*.5-1.05,.05,yard-.35),Color("5f8f45"))
+	box(Vector3(0,.12,-yard*.5),Vector3(1.6,.03,yard),Color("d9cdb4"))
+	# The house itself.
+	box(Vector3(0,.12,mid),Vector3(bw,h,bd),wall)
+	box(Vector3(0,.12,mid),Vector3(bw+.08,.5,bd+.08),Color("8b8378"))
+	for y in [2.95,h-.05]: box(Vector3(0,y,mid),Vector3(bw+.14,.16,bd+.14),white)
+	for side in [-1,1]: box(Vector3(side*(bw*.5-.1),.12,-yard+.02),Vector3(.26,h,.1),white)
+	box(Vector3(0,.3,-yard+.03),Vector3(1.55,2.35,.1),white)
+	for side in [-1,1]:
+		box(Vector3(side*.34,.3,-yard+.07),Vector3(.64,2.2,.1),Color("6a3f22"))
+		box(Vector3(side*.08,1.25,-yard+.13),Vector3(.05,.3,.05),gold)
+	box(Vector3(0,.12,-yard+.5),Vector3(2.0,.18,.95),Color("e8e2d4"))
+	var span=bw*.5-1.15
+	for side in [-1,1]:
+		var x=side*(1.0+span*.5+.05)
+		if grand and w>=9 and side==1:
+			# Room for the car.
+			box(Vector3(x,.12,-yard+.04),Vector3(minf(2.5,span),2.35,.1),white)
+			for i in 8: box(Vector3(x,.2+i*.27,-yard+.08),Vector3(minf(2.3,span-.2),.23,.08),Color("a9b0b3").darkened(.06*(i%2)))
+		else: window(Vector3(x,.95,-yard+.04),minf(1.5,span*.72),1.45,Vector3.BACK)
+		window(Vector3(x,3.75,-yard+.04),minf(1.5,span*.72),1.3,Vector3.BACK)
+	window(Vector3(0,3.2,-yard+.04),1.15,1.95,Vector3.BACK)
+	# Porch and balcony. The columns of the grand ones reach the roof.
+	var out=minf(1.25,yard-.35)
+	box(Vector3(0,2.75,-yard+out*.5),Vector3(3.0,.2,out),white)
+	for i in 9: box(Vector3(-1.4+i*.35,2.95,-yard+out-.08),Vector3(.07,.62,.07),white)
+	box(Vector3(0,3.55,-yard+out-.08),Vector3(3.0,.08,.12),gold if grand else white)
+	for side in [-1,1]:
+		var c=Vector3(side*1.3,.12,-yard+out-.16)
+		box(c,Vector3(.42,.22,.42),white)
+		drum(c+Vector3.UP*.22,.15,.13,(h-.45 if grand else 2.42),white,12)
+	if grand:
+		box(Vector3(0,h-.12,-yard+out*.5),Vector3(3.3,.24,out+.1),white)
+		gable(Vector3(0,h+.12,-yard+out*.5-.3),3.6,out+1.2,.85,white)
+	hip(Vector3(0,h+.12,mid),bw+.7,bd+.6,minf(bw,bd)*.27)
+	# Fence: a low wall, iron bars, pillars with a lamp at the gate.
+	var long=w*.5-1.0
+	for side in [-1,1]:
+		var x=side*(1.0+long*.5)
+		box(Vector3(x,.03,-.12),Vector3(long,.62,.16),wall.darkened(.08))
+		box(Vector3(x,1.42,-.12),Vector3(long,.05,.05),iron)
+		for i in int(long/.24)+1: box(Vector3(side*(1.0+.05+i*.24),.65,-.12),Vector3(.035,.95,.035),gold if grand and i%2==0 else iron)
+		for px in [.95,w*.5-.14]:
+			box(Vector3(side*px,.03,-.12),Vector3(.3,1.66,.3),white)
+			box(Vector3(side*px,1.69,-.12),Vector3(.38,.08,.38),Color("8b8378"))
+		tool.set_uv2(SHINE)
+		drum(Vector3(side*.95,1.77,-.12),.11,.11,.2,Color("ffe9b8"),10)
+		tool.set_uv2(PLAIN)
+		# The gate stands open.
+		for i in 5: box(Vector3(side*.78,.15,-.3-i*.2),Vector3(.035,1.3,.035),iron)
+		for y in [.2,1.4]: box(Vector3(side*.78,y,-.7),Vector3(.04,.05,.9),iron)
+		box(Vector3(side*(w*.5-.08),.03,-yard*.5),Vector3(.14,1.15,yard),wall.darkened(.08))
+		for i in 3:
+			var gx=side*(1.35+(long-.7)*i*.5)
+			box(Vector3(gx,.15,-.55),Vector3(.42,.38+.12*(i%2),.42),Color("3f7a35").lightened(.07*i))
+	# Name on the wall next to the gate.
+	box(Vector3(1.62,.45,-.02),Vector3(1.25,.34,.05),Color("26343c"))
+	if flag:
+		var fx=-w*.5+.62
+		box(Vector3(fx,.1,-.7),Vector3(.06,4.6,.06),Color("e4e4e0"))
+		box(Vector3(fx+.46,4.3,-.7),Vector3(.86,.3,.03),Color("c8332c"))
+		box(Vector3(fx+.46,4.0,-.7),Vector3(.86,.3,.03),Color("f4f1ea"))
+	roofing=luck.randi_range(0,2)
+	return close()
+
 # Shop house: roller door below, flats above.
 func ruko(w:float,d:float,floors:int,luck:RandomNumberGenerator,paint=null,glazed=false) -> ArrayMesh:
 	open()
@@ -283,8 +362,48 @@ func register(kind:String,node:Node3D,x:float,front:float,w:float,d:float,floors
 # Doors of the single houses, for whoever has to be found at home.
 var homes=[]
 
+# Every plot with what was built on it, so that a residence can take its place.
+var sites=[]
+
 # A plot of the city, w wide and d deep, whose front edge is at z "front".
 func plot(x:float,front:float,w:float,d:float,shops:bool):
+	var before=[city.hiders.size(),gangs.size(),lots.size()]
+	fill_plot(x,front,w,d,shops)
+	sites.append({"x":x,"front":front,"w":w,"d":d,"shops":shops,"nodes":city.hiders.slice(before[0])+gangs.slice(before[1]),"gangs":gangs.slice(before[1]),"lots":lots.slice(before[2]),"villa":null})
+
+# The houses or shops of a plot give way to one residence behind a fence.
+func settle(site:Dictionary,plate:String,grand:bool,flag:bool) -> MeshInstance3D:
+	for node in site.nodes:
+		node.hide()
+		gangs.erase(node)
+	for lot in site.lots: lots.erase(lot)
+	ruko_lots.erase(Rect2(site.x-site.w*.5,site.front-site.d,site.w,site.d))
+	var luck=RandomNumberGenerator.new()
+	luck.seed=hash([roundi(site.x*10),roundi(site.front*10),"vila"])
+	var node=MeshInstance3D.new()
+	node.mesh=villa(site.w,site.d,grand,flag,luck)
+	node.position=Vector3(site.x,.028,site.front)
+	city.add_child(node)
+	var sign=Label3D.new()
+	sign.text=plate
+	sign.font_size=40
+	sign.pixel_size=minf(.0052,1.15/(plate.length()*22.0))
+	sign.outline_size=0
+	sign.modulate=Color("f4e3b0")
+	sign.position=Vector3(1.62,.62,.12)
+	node.add_child(sign)
+	site.villa=node
+	return node
+
+func unsettle(site:Dictionary):
+	site.villa.free()
+	site.villa=null
+	for node in site.nodes: node.show()
+	gangs.append_array(site.gangs)
+	lots.append_array(site.lots)
+	if site.shops: ruko_lots.append(Rect2(site.x-site.w*.5,site.front-site.d,site.w,site.d))
+
+func fill_plot(x:float,front:float,w:float,d:float,shops:bool):
 	var luck=RandomNumberGenerator.new()
 	luck.seed=hash([roundi(x*10),roundi(front*10)])
 	city.footprints.append(Rect2(x-w*.5,front-d,w,d))

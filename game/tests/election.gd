@@ -65,12 +65,12 @@ func run():
 	# A friend in office.
 	g=mayor(true,false); g.d.day=11; Vote.tick(g); var offer=g.d.inside.mail[0]; check(offer.type=="grant","a contract without a tender")
 	check(g.Insider.answer(g,offer,0)=="" and g.d.project.stage=="sign" and g.sign_contract()=="" and g.audit_book()=="","appointed"); check(g.d.inside.traces.size()==1,"with a trace")
-	g=mayor(true,false); g.d.seed=5; g.d.fund=300000000; g.d.election.grant=99; g.violate(["A","B"],1); for i in 20: g.sleep_day()
-	check(g.d.case.is_empty() and g.d.audit>0,"the file stays in a drawer"); g.d.election.mine=false; g.sleep_day(); check(not g.d.case.is_empty(),"until he is gone")
+	g=mayor(true,false); g.d.seed=5; g.d.fund=300000000; g.d.election.grant=99; g.d.bureau.total=4000000000; g.d.bureau.risk=100.0; g.d.bureau.last=99; for i in 5: g.d.bureau.risk=100.0; g.sleep_day()
+	check(g.d.case.is_empty() and g.Bureau.risk(g)>=99,"the file stays in a drawer"); g.d.election.mine=false; g.sleep_day(); check(not g.d.case.is_empty(),"until he is gone")
 	g=mayor(true,false); g.d.day=60; g.d.election.grant=99; Vote.tick(g); var bill=g.d.inside.mail[0]; check(bill.type=="levy","he wants something back")
 	var fund=g.d.fund; check(g.Insider.answer(g,bill,0)=="" and fund-g.d.fund==bill.amount and g.d.election.mine,"paid"); Vote.answer(g,bill,1); check(not g.d.election.mine and g.d.election.foe,"refused")
-	g=mayor(true,false); g.Insider.trace(g,"x",["A"]); Vote.fall(g); check(not g.d.election.mine and g.d.audit>0 and g.d.violations.size()==2 and g.Insider.waits(g,"downfall") and g.d.violations[-1].proof.size()==1,"his fall is yours, one proof if tidy"); g=mayor(true,false); for i in 2: g.Insider.trace(g,"x",["A","B"])
-	Vote.fall(g); check(g.d.violations[-1].proof.size()==2,"a careless friend is named")
+	g=mayor(true,false); g.d.bureau.total=4000000000; Vote.fall(g); check(not g.d.election.mine and g.Bureau.risk(g)>=20 and g.Insider.waits(g,"downfall"),"his fall is yours")
+	g=mayor(true,false); Vote.fall(g); check(g.Bureau.risk(g)==0,"unless you are small")
 	# The other camp in office: some tenders are fixed, and can be contested.
 	var fixed=0; var back=0; var lost=0
 	for i in 100:
@@ -90,7 +90,7 @@ func run():
 	# Pages.
 	scene=load("res://Main.tscn").instantiate(); scene.test_mode=true; root.size=Vector2i(1280,720); root.add_child(scene); await process_frame
 	g=campaign(); scene.adopt(g); scene.phone(); await fits("phone"); click("Pemilihan wali kota"); await fits("campaign"); click("Galih"); await fits("candidate")
-	click("Dana tunai"); check(g.d.election.dark.is_empty(),"asks first"); click("Tetap lakukan"); check(g.d.election.dark.is_empty() and g.d.errand.kind=="fund","sets the cash aside"); g.d.hour=20; scene.travel(scene.Errand.STOP); click("Serahkan"); check(g.d.election.dark.galih==1,"then pays at the door")
+	click("Dana tunai"); check(g.d.election.dark.is_empty(),"asks first"); click("Tetap lakukan"); check(g.d.election.dark.is_empty() and g.d.errand.kind=="fund","sets the cash aside"); g.d.hour=20; scene.travel(scene.Errand.STOP); click("Masuk ke rumah"); scene.converse(0); click("Serahkan"); check(g.d.election.dark.galih==1,"then pays at the door")
 	for type in Vote.TYPES: g.d.inside.mail=[]; g.Insider.mail(g,{"type":type,"kind":"taman","amount":1000000}); check(scene.letter(),type); await fits(type)
 	g=mayor(false,true); scene.adopt(g); scene.election(); await fits("mayor")
 	print("%d election checks, %d failures"%[n,fails])

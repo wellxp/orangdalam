@@ -101,18 +101,9 @@ func run():
 	check(g.d.stress==66,"sleep lowers stress")
 	g.d.hour=22
 	check("23.00" in g.work(1),"explains the day limit")
-	# Two pieces of proof, for one violation.
-	for sample in [[["A"],["B"],0],[["A","B"],[],1]]:
-		g=start(); g.d.rep=50
-		g.violate(sample[0],1); g.violate(sample[1],1)
-		for i in 6: g.sleep_day()
-		g.reply(1); g.sleep_day(); g.sleep_day()
-		check(g.d.cases==sample[2] and g.d.case.is_empty(),"proof rule %d"%sample[2])
-		check((g.barrier()!="")==(sample[2]==1 or g.d.wins<1),"sanction")
-	g=start(); g.d.rep=50; g.d.wins=1
-	g.violate(["A"],1); for i in 6: g.sleep_day()
-	g.d.rep=50; g.reply(2)
-	check(g.d.cases==1 and g.d.rep==40 and "Sanksi" in g.barrier(),"confession")
+	# A confession is a light punishment, and it passes.
+	g=start(); g.d.rep=50; g.d.wins=1; g.d.bureau.total=1000000000; g.Bureau.begin(g); g.reply(2)
+	check(g.d.cases==0 and g.d.rep==35 and "Sanksi" in g.barrier(),"confession")
 	for i in 7: g.sleep_day()
 	check(g.barrier()=="","access restored after seven days")
 	# Damaged save: use the backup and keep the damaged file.
@@ -138,10 +129,9 @@ func run():
 	scene.d.cash=5
 	scene.load_manual()
 	check(scene.d.cash==500000 and scene.game.d==scene.d and scene.speed_index==0,"manual slot")
-	scene.game.violate(["Mutasi kas","Keterangan saksi"],1)
-	for i in 6: scene.game.sleep_day()
+	scene.d.bureau.total=1000000000; scene.game.Bureau.begin(scene.game)
 	scene.case_status(); click("Serahkan")
-	check(scene.d.case.stage=="ruling","examination page")
+	check(scene.d.case.stage=="jaksa","examination page"); scene.d.case={}
 	scene.d.business=true
 	for stage in [["stock","ship"],["overdue","wait"],["","ship"],["","fix"]]:
 		var made=scene.game.estimate(scene.game.contract(false),800000,95)

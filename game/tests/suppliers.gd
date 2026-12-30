@@ -72,11 +72,6 @@ func run():
 	# Refurbished goods.
 	g=signed("laptop",true); for i in 3: g.purchase(i,"rekondisi")
 	check(g.d.project.fake and g.d.inside.traces.size()==1 and g.deliver()=="" and g.d.inside.harm.size()==1,"old goods sold as new hurt somebody")
-	# Padded invoices hide bribe money, for a while.
-	g=signed("furnitur"); g.Insider.trace(g,"x",["Mutasi kas"]); check(Shop.nota(g,g.d.project,"selaras")!="","buy something first"); g.purchase(0,"selaras"); fund=g.d.fund
-	check(Shop.nota(g,g.d.project,"selaras")=="" and Shop.hidden(g)==0 and g.d.fund<fund and g.audit_book()=="","cash movement covered"); check(g.d.inside.traces.size()==1,"but the invoice exists")
-	g.d.day=Shop.account(g,"selaras").next; Shop.tick(g); check(g.Insider.waits(g,"vendor"),"the supplier wants a share")
-	g=signed("furnitur"); g.Insider.trace(g,"x",["Mutasi kas"]); g.purchase(0,"jati"); Shop.nota(g,g.d.project,"jati"); check(Shop.hidden(g)==1,"an honest one refuses")
 	# Imposed shops.
 	var imposed=0
 	for i in 60:
@@ -96,6 +91,5 @@ func run():
 		click("Pemasok"); await fits("suppliers "+kind)
 	g=signed("laptop"); scene.adopt(g); scene.shopping(); click("Cahaya Rekondisi"); check(not g.d.project.has("fake"),"asks first"); click("Tetap lakukan"); check(g.d.project.has("fake"),"then does it")
 	g=signed("furnitur"); g.Insider.trace(g,"x",["Mutasi kas"]); g.purchase(0,"selaras"); Shop.account(g,"selaras").buys=5; scene.adopt(g); scene.supplier_page("selaras"); await fits("supplier"); click("Bayar tempo"); check("selaras" in g.d.project.tempo,"credit switched on")
-	g.Insider.mail(g,{"type":"vendor","shop":"selaras","amount":1000000}); check(scene.letter(),"letter"); await fits("letter")
 	print("%d supplier checks, %d failures"%[n,fails])
 	quit(1 if fails>0 else 0)

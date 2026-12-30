@@ -1,8 +1,7 @@
-extends Node3D
+extends "res://src/puppet.gd"
 # The opening: two people shake hands under a sign against bribes, and then the
 # camera looks under the table. Any key skips it. The game loads meanwhile.
 
-const Scooter=preload("res://src/scooter.gd")
 const GAME="res://Main.tscn"
 const NIGHT=Color("0b1a26")
 const GOLD=Color("ffbf33")
@@ -45,29 +44,6 @@ func _ready():
 	captions()
 	if settings.calm: clock=NAME
 	show_at(clock)
-
-func box(size:Vector3,at:Vector3,color:Color) -> MeshInstance3D:
-	var node=MeshInstance3D.new()
-	node.mesh=BoxMesh.new()
-	node.mesh.size=size
-	var skin=StandardMaterial3D.new()
-	skin.albedo_color=color
-	skin.roughness=.8
-	node.material_override=skin
-	node.position=at
-	add_child(node)
-	return node
-
-func words(text:String,at:Vector3,size:float,color:Color):
-	var node=Label3D.new()
-	node.text=text
-	node.font_size=96
-	node.pixel_size=size/96.0
-	node.modulate=color
-	node.outline_size=0
-	node.position=at
-	node.shaded=true
-	add_child(node)
 
 func stage():
 	air=Environment.new()
@@ -125,11 +101,7 @@ func stage():
 		box(Vector3(.46,.07,.46),Vector3(side*.76,.42,0),Color("23303a"))
 		box(Vector3(.07,.62,.44),Vector3(side*1.02,.78,0),Color("23303a"))
 		box(Vector3(.07,.42,.07),Vector3(side*.76,.20,0),Color("15191d"))
-	envelope=Node3D.new()
-	add_child(envelope)
-	for part in [[Vector3(.25,.15,.022),Vector3.ZERO,"d8b27a"],[Vector3(.252,.012,.024),Vector3(0,.035,0),"a87f48"],[Vector3(.20,.05,.014),Vector3(0,.085,0),"c4574a"],[Vector3(.05,.052,.016),Vector3(0,.085,0),"f4efe2"]]:
-		var piece=box(part[0],part[1],Color(part[2]))
-		piece.reparent(envelope,false)
+	envelope=parcel()
 
 func captions():
 	var layer=CanvasLayer.new()
@@ -215,37 +187,6 @@ func show_at(at:float):
 	maker.modulate.a=ramp(NAME+.6,NAME+1.1)
 	note.modulate.a=.8*ramp(.8,1.3)*(1-ramp(NAME-.4,NAME))
 	veil.modulate.a=1-ramp(.1,.7)
-
-func point(skeleton:Skeleton3D,bone:int,toward:Vector3,tip:int):
-	var pose=skeleton.get_bone_global_pose(bone)
-	var now=(skeleton.get_bone_global_pose(tip).origin-pose.origin).normalized()
-	var want=(toward-pose.origin).normalized()
-	var turned=Quaternion(now,want)*pose.basis.get_rotation_quaternion()
-	var parent=skeleton.get_bone_global_pose(skeleton.get_bone_parent(bone)).basis.get_rotation_quaternion()
-	skeleton.set_bone_pose_rotation(bone,(parent.inverse()*turned).normalized())
-
-# Bends one arm so that the wrist arrives at a place in the room.
-func reach(person:Dictionary,side:String,goal:Vector3,elbow_side:Vector3):
-	var skeleton:Skeleton3D=person.bones
-	var home=skeleton.global_transform.affine_inverse()
-	var upper=skeleton.find_bone("mixamorig_%sArm"%side)
-	var lower=skeleton.find_bone("mixamorig_%sForeArm"%side)
-	var hand=skeleton.find_bone("mixamorig_%sHand"%side)
-	var a=skeleton.get_bone_global_pose(upper).origin
-	var b=skeleton.get_bone_global_pose(lower).origin
-	var c=skeleton.get_bone_global_pose(hand).origin
-	var goal_in=home*goal
-	var first=a.distance_to(b)
-	var second=b.distance_to(c)
-	var line=goal_in-a
-	var length=clampf(line.length(),absf(first-second)+.001,(first+second)*.998)
-	line=line.normalized()
-	var along=(first*first-second*second+length*length)/(2*length)
-	var out=home*elbow_side-a
-	out=(out-line*out.dot(line)).normalized()
-	var elbow=a+line*along+out*sqrt(maxf(0,first*first-along*along))
-	point(skeleton,upper,elbow,lower)
-	point(skeleton,lower,a+line*length,hand)
 
 func _process(dt):
 	if test_mode or leaving: return

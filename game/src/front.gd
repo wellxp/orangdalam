@@ -44,7 +44,7 @@ func refresh():
 	var name_tag=game.label(menu,"ORANG DALAM",50,game.GOLD)
 	name_tag.add_theme_constant_override("outline_size",6)
 	name_tag.add_theme_color_override("font_outline_color",Color("0b1a26"))
-	var line=game.label(menu,"Dari warung Ibu ke Rp1 miliar.\nLewat pintu depan, atau pintu belakang.",17,game.PAPER)
+	var line=game.label(menu,"Dari warung Ibu ke Rp1 triliun.\nLewat pintu depan, atau pintu belakang.",17,game.PAPER)
 	line.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	var gap=Control.new()
 	gap.custom_minimum_size.y=14
